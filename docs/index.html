@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#12292a">
+<title>АэроЩит-ГО · экодемо</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#112627;color:#eef8ec;font:17px system-ui}main{max-width:760px;margin:auto;padding:28px 18px}h1{font-size:clamp(36px,8vw,60px);margin:6px 0 12px;line-height:1}h2{font-size:22px;margin-top:0}p{line-height:1.55}.tag{color:#a7dfb4}.card{background:#1b3636;border-radius:20px;padding:20px;margin-top:14px}.row{display:flex;flex-wrap:wrap;gap:8px}button{border:1px solid #6b9788;border-radius:12px;padding:11px 13px;background:#1a3b3a;color:#fff;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#b4edbc;color:#142725;border-color:#b4edbc}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.metric{background:#102d2b;padding:12px;border-radius:12px}.metric strong{display:block;font-size:25px}#status{font-size:30px;font-weight:700;color:#b4edbc}.warm{color:#ffd39d!important}small{color:#bdd2ca}footer{margin-top:24px;color:#bed3cb}
+</style>
+<main><header><span class="tag">Шатура · конкурсное экодемо</span><h1>АэроЩит-ГО</h1><p>Квартира 07 · модельные показания</p></header>
+<nav class="row" aria-label="Экраны приложения"><button id="homeTab" aria-pressed="true" aria-controls="home">Дом и воздух</button><button id="tipTab" aria-pressed="false" aria-controls="tip">Советник</button></nav>
+<section class="card"><h2>Погодный сценарий</h2><div class="row" id="scenes"><button data-scene="city" aria-pressed="true">Городской ветер</button><button data-scene="plant" aria-pressed="false">Ветер от ГРЭС</button><button data-scene="calm" aria-pressed="false">Штиль</button></div></section>
+<div id="home"><section class="card"><h2>Воздух в квартире</h2><div id="status" aria-live="polite"></div><p><small>Шкала прототипа</small></p><div class="grid" id="sensors"></div></section><section class="card"><h2>Защита квартиры</h2><div class="row"><button id="mode" aria-pressed="true">Авто-защита</button><button id="valveBtn" hidden>Переключить клапан</button><button id="fanBtn" hidden>Переключить фильтр</button></div><p id="actuators" aria-live="polite"></p></section></div>
+<section class="card" id="tip" hidden><h2>Окно проветривания</h2><p id="verdict" aria-live="polite"></p><p id="reason"></p><p id="weather"></p></section>
+<footer>Учебная симуляция. Управление и показатели отображают работу модели.</footer></main>
+<script>
+const el = id => document.getElementById(id);
+const scenes = {
+ city: { wind: '240° · 3,2 м/с', open: true, verdict: 'Можно проветрить · 5 минут', reason: 'В модели снаружи меньше мелкой пыли, ветер приходит вне сектора ГРЭС. Повторите оценку через пять минут.' },
+ plant: { wind: '65° · 3,2 м/с', open: false, verdict: 'Окна лучше держать закрытыми', reason: 'Ветер приходит со стороны ГРЭС. Возможен перенос примесей.' },
+ calm: { wind: '0,3 м/с · штиль', open: false, verdict: 'Отложите проветривание', reason: 'В сценарии штиля и НМУ примеси могут рассеиваться медленнее.' }
+};
+let scene='city', auto=true, open=true, fan=false;
+function tab(home) {
+ el('home').hidden=!home;el('tip').hidden=home;
+ el('homeTab').setAttribute('aria-pressed', home);el('tipTab').setAttribute('aria-pressed', !home);
+}
+function render() {
+ const s=scenes[scene];
+ if(auto){open=s.open;fan=!open}
+ const high=open&&scene!=='city';
+ el('status').textContent=high?'Умеренно':'Чисто';
+ el('status').classList.toggle('warm', high);
+ const readings=[['PM2.5',high?'29,3':'12,4','мкг/м³'],['PM10',high?'43,4':'18,4','мкг/м³'],['SO₂',high&&scene==='plant'?'0,065':'0,012','мг/м³'],['CO','0,9','мг/м³']];
+ el('sensors').innerHTML=readings.map(([label,value,unit])=>'<div class="metric">'+label+'<strong>'+value+'</strong><small>'+unit+'</small></div>').join('');
+ el('mode').textContent=auto?'Авто-защита':'Ручной режим';el('mode').setAttribute('aria-pressed',auto);
+ el('valveBtn').hidden=auto;el('fanBtn').hidden=auto;
+ el('actuators').textContent='Клапан '+(open?'открыт':'перекрыт')+' · фильтр '+(fan?'работает':'выключен');
+ el('verdict').textContent=s.verdict;el('reason').textContent=s.reason;el('weather').textContent='Ветер '+s.wind;
+ document.querySelectorAll('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scene===scene));
+}
+el('homeTab').onclick=()=>tab(true);el('tipTab').onclick=()=>tab(false);
+el('mode').onclick=()=>{auto=!auto;render()};
+el('valveBtn').onclick=()=>{open=!open;render()};
+el('fanBtn').onclick=()=>{fan=!fan;render()};
+document.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>{scene=b.dataset.scene;render()});
+render();
+</script></html>
