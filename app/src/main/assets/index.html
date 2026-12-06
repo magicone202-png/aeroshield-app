@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="ui-version" content="4">
+<meta name="ui-version" content="5">
 <!-- AEROSHIELD_UI: этот файл приложение скачивает с GitHub как обновление экранов -->
 <title>АэроЩит-ГО</title>
 <style>
@@ -226,7 +226,7 @@ function draw(){
   var h;
   if(cfgOpen)h=cfgHtml();
   else if(TAB=='station')h=stationHtml(false);
-  else if(TAB=='res')h=resHtml(false);
+  else if(TAB=='res')h=(NATIVE && typeof Android.openEco === 'function' ? '<button onclick="Android.openEco()">Дом и воздух · Экодемо</button>' : '')+resHtml(false);
   else{
     var j=alarmNow();
     h='<div class="mut" style="font-size:13px">Слева — пульт работника станции, справа — телефон жителя. Объявите тревогу и ответьте за жителя.</div><div class="demo"><div style="display:flex;flex-direction:column;gap:12px"><div class="lbl">Пульт станции</div>'+stationHtml(true)+'</div>'+

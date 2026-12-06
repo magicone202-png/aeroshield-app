@@ -30,6 +30,7 @@
         android:allowBackup="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
+        <activity android:name=".eco.EcoActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

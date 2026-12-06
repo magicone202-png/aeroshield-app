@@ -165,6 +165,9 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        @JavascriptInterface public void openEco() {
+            runOnUiThread(() -> startActivity(new android.content.Intent(MainActivity.this, ru.aeroshield.app.eco.EcoActivity.class)));
+        }
         @JavascriptInterface public String state() { return Hub.toJson(); }
 
         @JavascriptInterface public void reloadUi() { web.post(MainActivity.this::loadUi); }
