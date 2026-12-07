@@ -46,7 +46,8 @@ public final class Ble {
     private volatile BluetoothGatt gatt;
     private BluetoothGattCharacteristic rx;
     private BluetoothLeScanner scanner;
-    private boolean wantConnected = false;
+    private volatile boolean wantConnected = false;
+    private int scanGeneration;
 
     private Ble(Context c) { ctx = c; }
 
@@ -57,19 +58,24 @@ public final class Ble {
 
     /** Ищем прибор с нашим сервисом и сразу подключаемся к первому найденному. */
     public void scan() {
-        BluetoothAdapter a = adapter();
-        if (a == null) { fail("На телефоне нет Bluetooth"); return; }
-        if (!a.isEnabled()) { fail("Включите Bluetooth на телефоне"); return; }
         try {
+            BluetoothAdapter a = adapter();
+            if (a == null) { fail("На телефоне нет Bluetooth"); return; }
+            if (!a.isEnabled()) { fail("Включите Bluetooth на телефоне"); return; }
             disconnect();
             wantConnected = true;
             scanner = a.getBluetoothLeScanner();
+            if (scanner == null) { fail("Bluetooth LE сейчас недоступен"); return; }
+            int generation = ++scanGeneration;
             ScanFilter f = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(SVC)).build();
             ScanSettings s = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
             Hub.bleState = "scan"; Hub.bleError = "";
             scanner.startScan(Collections.singletonList(f), s, scanCb);
             main.postDelayed(() -> {
-                if ("scan".equals(Hub.bleState)) { stopScan(); fail("Прибор не найден. Включите его и поднесите ближе"); }
+                if (generation == scanGeneration && "scan".equals(Hub.bleState)) {
+                    stopScan();
+                    fail("BLE-прибор не найден. Проверьте прошивку квартирного ESP32 и отключите его от второго телефона.");
+                }
             }, 12000);
         } catch (SecurityException e) {
             fail("Нет разрешения на Bluetooth. Разрешите его в настройках приложения");
@@ -91,8 +97,16 @@ public final class Ble {
             try { n = d.getName(); } catch (Exception ignored) {}
             Hub.bleName = n != null ? n : "AeroShield";
             Hub.bleState = "link";
-            try { gatt = d.connectGatt(ctx, false, gattCb, BluetoothDevice.TRANSPORT_LE); }
-            catch (Exception e) { fail("Не удалось подключиться"); }
+            try {
+                BluetoothGatt next = d.connectGatt(ctx, false, gattCb, BluetoothDevice.TRANSPORT_LE);
+                gatt = next;
+                if (next == null) { fail("Android не открыл Bluetooth-соединение"); return; }
+                main.postDelayed(() -> {
+                    if (next == gatt && "link".equals(Hub.bleState)) {
+                        connectionFailed(next, "Прибор найден, но не завершил подключение Bluetooth");
+                    }
+                }, 12_000);
+            } catch (Exception e) { fail("Не удалось подключиться"); }
         }
         @Override public void onScanFailed(int code) { fail("Поиск не запустился (код " + code + ")"); }
     };
@@ -101,7 +115,7 @@ public final class Ble {
         @Override public void onConnectionStateChange(BluetoothGatt g, int status, int state) {
             if (g != gatt) return;
             if (state == BluetoothProfile.STATE_CONNECTED) {
-                g.discoverServices();
+                if (!g.discoverServices()) connectionFailed(g, "Не удалось запросить службы Bluetooth");
             } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
                 clearReadings();
                 rx = null;
@@ -118,20 +132,32 @@ public final class Ble {
         @Override public void onServicesDiscovered(BluetoothGatt g, int status) {
             if (g != gatt) return;
             BluetoothGattService s = g.getService(SVC);
-            if (s == null) { fail("Это не прибор АэроЩит"); g.disconnect(); return; }
+            if (status != BluetoothGatt.GATT_SUCCESS || s == null) {
+                connectionFailed(g, "У устройства нет BLE-службы АэроЩит-ГО");
+                return;
+            }
             BluetoothGattCharacteristic tx = s.getCharacteristic(TX);
             rx = s.getCharacteristic(RX);
-            if (tx != null) {
-                g.setCharacteristicNotification(tx, true);
-                BluetoothGattDescriptor d = tx.getDescriptor(CCCD);
-                if (d != null) {
-                    d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
-                    g.writeDescriptor(d);
-                }
+            BluetoothGattDescriptor d = tx == null ? null : tx.getDescriptor(CCCD);
+            if (d == null || !g.setCharacteristicNotification(tx, true)) {
+                connectionFailed(g, "Прибор не поддерживает уведомления с показаниями");
+                return;
             }
-            Hub.bleState = "on"; Hub.bleError = "";
-            // если тревога уже идёт — сразу включаем сирену прибора
-            if (Hub.alarmOn && Hub.ack != 1) main.postDelayed(() -> send("A1"), 800);
+            d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+            if (!g.writeDescriptor(d)) connectionFailed(g, "Не удалось подписаться на показания прибора");
+        }
+
+        @Override public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int status) {
+            if (g != gatt || !CCCD.equals(d.getUuid())) return;
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                connectionFailed(g, "Прибор отклонил подписку на показания");
+                return;
+            }
+            Hub.bleState = "on";
+            Hub.bleError = "";
+            if (Hub.alarmOn && Hub.ack != 1) main.postDelayed(() -> {
+                if (g == gatt && Hub.alarmOn && Hub.ack != 1) send("A1");
+            }, 800);
         }
 
         @Override public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c) {
@@ -164,7 +190,14 @@ public final class Ble {
         } catch (Exception ignored) {}
     }
 
+    private void connectionFailed(BluetoothGatt g, String message) {
+        if (g != gatt) return;
+        disconnect();
+        fail(message);
+    }
+
     public void disconnect() {
+        ++scanGeneration;
         wantConnected = false;
         stopScan();
         BluetoothGatt g = gatt;

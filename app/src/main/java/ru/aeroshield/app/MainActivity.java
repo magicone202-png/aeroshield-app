@@ -132,18 +132,43 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private static final int REQUEST_BLE = 2;
+
     private void askPermissions() {
-        List<String> need = new ArrayList<>();
-        if (Build.VERSION.SDK_INT >= 33) need.add(Manifest.permission.POST_NOTIFICATIONS);
-        if (Build.VERSION.SDK_INT >= 31) {
-            need.add(Manifest.permission.BLUETOOTH_SCAN);
-            need.add(Manifest.permission.BLUETOOTH_CONNECT);
-        } else {
-            need.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
         }
-        List<String> ask = new ArrayList<>();
-        for (String p : need) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) ask.add(p);
-        if (!ask.isEmpty()) requestPermissions(ask.toArray(new String[0]), 1);
+    }
+
+    private String[] missingBlePermissions() {
+        String[] permissions = Build.VERSION.SDK_INT >= 31
+                ? new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}
+                : new String[]{Manifest.permission.ACCESS_FINE_LOCATION};
+        List<String> missing = new ArrayList<>();
+        for (String permission : permissions) {
+            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) missing.add(permission);
+        }
+        return missing.toArray(new String[0]);
+    }
+
+    private void startBleScan() {
+        String[] missing = missingBlePermissions();
+        if (missing.length == 0) Ble.get(this).scan();
+        else requestPermissions(missing, REQUEST_BLE);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code != REQUEST_BLE) return;
+        if (missingBlePermissions().length == 0) {
+            Ble.get(this).scan();
+        } else {
+            Hub.bleError = Build.VERSION.SDK_INT >= 31
+                    ? "Разрешите «Устройства поблизости» в настройках приложения."
+                    : "Разрешите доступ к местоположению для поиска Bluetooth на этой версии Android.";
+            Hub.bleState = "error";
+        }
     }
 
     private void js(String code) {
@@ -191,7 +216,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void ack(int st) { WatchService.sendAck(MainActivity.this, st); }
 
-        @JavascriptInterface public void bleScan() { runOnUiThread(() -> { askPermissions(); Ble.get(MainActivity.this).scan(); }); }
+        @JavascriptInterface public void bleScan() { runOnUiThread(MainActivity.this::startBleScan); }
         @JavascriptInterface public void bleOff() { runOnUiThread(() -> Ble.get(MainActivity.this).disconnect()); }
         @JavascriptInterface public void bleSend(String cmd) { Ble.get(MainActivity.this).send(cmd); }
 
