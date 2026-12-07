@@ -3,7 +3,15 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+def quietHomeAssets = layout.buildDirectory.dir('generated/quietHomeAssets')
+def prepareQuietHome = tasks.register('prepareQuietHome', Sync) {
+    from(rootProject.file('docs/index.html'))
+    rename { 'quiet-home.html' }
+    into(quietHomeAssets)
+}
+
 android {
+    sourceSets.main.assets.srcDir(quietHomeAssets)
     buildFeatures { compose true }
     composeOptions { kotlinCompilerExtensionVersion '1.5.14' }
     kotlinOptions { jvmTarget = '17' }
@@ -13,8 +21,8 @@ android {
         applicationId 'ru.aeroshield.app'
         minSdk 26
         targetSdk 34
-        versionCode 4
-        versionName '1.3'
+        versionCode 5
+        versionName '1.4'
     }
     buildTypes {
         release { minifyEnabled false }
@@ -24,6 +32,8 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+tasks.named('preBuild').configure { dependsOn(prepareQuietHome) }
 
 dependencies {
     implementation platform('androidx.compose:compose-bom:2024.06.00')
