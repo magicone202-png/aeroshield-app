@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="ui-version" content="10">
+<meta name="ui-version" content="11">
 <!-- AEROSHIELD_UI: этот файл приложение скачивает с GitHub как обновление экранов -->
 <title>АэроЩит-ГО</title>
 <style>
@@ -67,8 +67,8 @@ label{display:block;margin-top:10px;font-size:13px;color:var(--mut)}
 /* обучение */
 .intro{position:fixed;inset:0;z-index:90;isolation:isolate;display:flex;flex-direction:column;overflow:auto;background:#102b23;color:#fff;padding:clamp(16px,4vw,48px)}
 .intro-art,.intro-shade{position:absolute;inset:0;z-index:-1;pointer-events:none}
-.intro-art{bottom:17%;overflow:hidden;background:center/cover no-repeat url("file:///android_asset/dispatcher-map.webp")}
-.intro-art .tile{position:absolute;inset:auto;top:51%;left:50%;width:max(100vw,83vh);height:max(100vw,83vh);transform:translate(-50%,-50%);background-image:url("file:///android_asset/intro.webp");background-size:300% 200%;background-repeat:no-repeat}
+.intro-art{overflow:hidden;background:#102b23}
+.intro-art img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:center 30%}
 .intro-shade{background:linear-gradient(180deg,rgba(8,28,21,.63) 0%,transparent 25%,rgba(16,43,35,.07) 39%,rgba(16,43,35,.94) 66%,#102b23 85%)}
 .intro .intro-top,.intro .intro-bottom,.intro .slide{width:min(100%,900px);margin-inline:auto}
 .intro .intro-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:15px}
@@ -353,7 +353,7 @@ document.addEventListener('click',function(e){
   if(a=='help'){slideN=0;drawIntro();return}
   if(a=='intronext'){if(slideN<SLIDES.length-1)slideN++;drawIntro();return}
   if(a=='introprev'){if(slideN>0)slideN--;drawIntro();return}
-  if(a=='introskip'){slideN=-1;ls('intro','3');drawIntro();return}
+  if(a=='introskip'){slideN=-1;ls('intro','4');drawIntro();return}
   if(a=='reloadui'){if(NATIVE)Android.reloadUi();else location.reload();return}
   if(a=='getapk'){if(NATIVE)Android.openUrl(UPD.apk);else window.open(UPD.apk);return}
   if(a=='cancel'){pick=-1;draw();return}
@@ -377,7 +377,7 @@ document.addEventListener('submit',function(e){
   CFG.base=String(f.get('base')||'').trim().replace(/\/+$/,'');CFG.pinS=String(f.get('pinS')||'').trim();CFG.pinR=String(f.get('pinR')||'').trim();
   ls('base',CFG.base);ls('pinS',CFG.pinS);ls('pinR',CFG.pinR);KS=KR='';ls('kS','');ls('kR','');S=R=null;prevS=null;cfgOpen=false;toast('Сохранено');draw();
 });
-window.onBack=function(){if(slideN>0){slideN--;drawIntro();return true}if(slideN==0){slideN=-1;ls('intro','3');drawIntro();return true}if(cfgOpen){cfgOpen=false;draw();return true}if(pick>=0){pick=-1;draw();return true}return false};
+window.onBack=function(){if(slideN>0){slideN--;drawIntro();return true}if(slideN==0){slideN=-1;ls('intro','4');drawIntro();return true}if(cfgOpen){cfgOpen=false;draw();return true}if(pick>=0){pick=-1;draw();return true}return false};
 
 
 /* ===== Погода (Open-Meteo, без ключа) ===== */
@@ -420,20 +420,20 @@ function updHtml(){
 
 /* ===== Обучение ===== */
 var SLIDES=[
- {title:'АэроЩит-ГО', label:'ЛЕСТНИЦА НАУК', tile:'0% 0%', text:['Показания воздуха и оповещения для жителей Шатуры.']},
+ {title:'АэроЩит-ГО', label:'ЛЕСТНИЦА НАУК', text:['Показания воздуха и оповещения для жителей Шатуры.']},
  {title:'Зачем нужен АэроЩит-ГО', label:'О ПРОЕКТЕ', text:['Датчик показывает, как меняется качество воздуха в квартире.', 'Диспетчер может предупредить жителей и увидеть, кто прочитал оповещение.']},
- {title:'Как всё устроено', label:'ПОДКЛЮЧЕНИЕ', tile:'50% 0%', text:['Датчик в квартире передаёт показания телефону по Bluetooth.', 'Пульт и телефоны жителей обмениваются оповещениями в локальной сети Wi-Fi.']},
- {title:'Житель', label:'НА ТЕЛЕФОНЕ', tile:'100% 0%', text:['Здесь видны показания датчика и статус связи с пультом.', 'Включите фоновую охрану, чтобы получать оповещения, когда приложение свёрнуто.']},
- {title:'Диспетчер', label:'НА ПУЛЬТЕ', tile:'0% 100%', text:['Карта домов, показатели датчиков и оповещения.', 'Диспетчер отправляет тревогу и видит ответ жителя.']},
- {title:'Демо', label:'ПОКАЗ ПРОЕКТА', tile:'50% 100%', text:['Пульт диспетчера и экран жителя рядом.', 'Покажите учебную тревогу и ответ жителя.']},
- {title:'Перед началом', label:'ПОДГОТОВКА', tile:'100% 100%', text:['Подключитесь к Wi-Fi пульта.', 'Разрешите Bluetooth и уведомления. Адрес пульта и PIN вводятся в настройках.']}
+ {title:'Как всё устроено', label:'ПОДКЛЮЧЕНИЕ', text:['Датчик в квартире передаёт показания телефону по Bluetooth.', 'Пульт и телефоны жителей обмениваются оповещениями в локальной сети Wi-Fi.']},
+ {title:'Житель', label:'НА ТЕЛЕФОНЕ', text:['Здесь видны показания датчика и статус связи с пультом.', 'Включите фоновую охрану, чтобы получать оповещения, когда приложение свёрнуто.']},
+ {title:'Диспетчер', label:'НА ПУЛЬТЕ', text:['Карта домов, показатели датчиков и оповещения.', 'Диспетчер отправляет тревогу и видит ответ жителя.']},
+ {title:'Демо', label:'ПОКАЗ ПРОЕКТА', text:['Пульт диспетчера и экран жителя рядом.', 'Покажите учебную тревогу и ответ жителя.']},
+ {title:'Перед началом', label:'ПОДГОТОВКА', text:['Подключитесь к Wi-Fi пульта.', 'Разрешите Bluetooth и уведомления. Адрес пульта и PIN вводятся в настройках.']}
 ];
 var slideN=-1;
 function introHtml(){
   if(slideN<0)return '';
   var sl=SLIDES[slideN],last=slideN===SLIDES.length-1;
   return '<div class="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title">'+
-    '<div class="intro-art" aria-hidden="true">'+(sl.tile?'<div class="tile" style="background-position:'+sl.tile+'"></div>':'')+'</div><div class="intro-shade" aria-hidden="true"></div>'+
+    '<div class="intro-art" aria-hidden="true"><img alt="" src="file:///android_asset/intro-'+(slideN+1)+'.webp"></div><div class="intro-shade" aria-hidden="true"></div>'+
     '<div class="intro-top"><span class="intro-brand"><svg viewBox="0 0 44 48" aria-hidden="true"><path d="M22 3 39 9v14c0 11-8 18-17 22C13 41 5 34 5 23V9Z" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M14 30c-3-10 5-15 17-16-1 11-7 17-17 16Z" fill="#baf4ad"/><path d="m12 34 13-13" stroke="#baf4ad" stroke-width="2"/></svg>АэроЩит-ГО</span>'+
     '<button class="gear" data-a="introskip">Пропустить</button></div>'+
     '<div class="slide"><span class="intro-step">'+sl.label+'</span><h1 id="intro-title" tabindex="-1">'+sl.title+'</h1>'+
@@ -461,5 +461,5 @@ setInterval(tick,1500);tick();
 loadWeather();setInterval(loadWeather,60000);
 (function(){var steps=['Загрузка…','Подключаюсь к прибору…','Готово'],i=0;var t=setInterval(function(){i++;if(i<steps.length)$('spl').textContent=steps[i]},800);
   setTimeout(function(){clearInterval(t);$('splash').classList.add('hide');setTimeout(function(){$('splash').style.display='none'},600);
-    if(ls('intro')!='3'){slideN=0;drawIntro()}},2600)})();
+    if(ls('intro')!='4'){slideN=0;drawIntro()}},2600)})();
 </script></body></html>
