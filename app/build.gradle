@@ -5,8 +5,8 @@ plugins {
 
 def quietHomeAssets = layout.buildDirectory.dir('generated/quietHomeAssets')
 def prepareQuietHome = tasks.register('prepareQuietHome', Sync) {
-    from(rootProject.file('docs/index.html'))
-    rename { 'quiet-home.html' }
+    from(rootProject.file('docs/index.html')) { rename { 'quiet-home.html' } }
+    from(rootProject.file('docs/dispatcher-map.webp'))
     into(quietHomeAssets)
 }
 
@@ -21,8 +21,8 @@ android {
         applicationId 'ru.aeroshield.app'
         minSdk 26
         targetSdk 34
-        versionCode 6
-        versionName '1.5'
+        versionCode 7
+        versionName '1.6'
     }
     buildTypes {
         release { minifyEnabled false }

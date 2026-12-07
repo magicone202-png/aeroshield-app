@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="ui-version" content="8">
+<meta name="ui-version" content="9">
 <!-- AEROSHIELD_UI: этот файл приложение скачивает с GitHub как обновление экранов -->
 <title>АэроЩит-ГО</title>
 <style>
@@ -80,6 +80,18 @@ label{display:block;margin-top:10px;font-size:13px;color:var(--mut)}
 .wx .t{font-size:44px;font-weight:700;line-height:1}
 .arrow{display:inline-block;transition:transform .3s}
 @keyframes pulse{50%{transform:scale(1.1)}}.pulse{animation:pulse 1s infinite;display:inline-block}
+/* Пульт диспетчера */
+.dispatch-nav{display:flex;flex-wrap:wrap;gap:8px}.dispatch-nav button[aria-current]{background:var(--sig);color:#fff}
+.dispatch-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:12px;align-items:start}
+.dispatch-layout .card{min-width:0}.dispatch-map{position:relative;min-height:290px;aspect-ratio:3/2;overflow:hidden;border-radius:20px;background:#dce9d5}
+.dispatch-map img{position:absolute;width:100%;height:100%;object-fit:fill}.dispatch-map .note{position:absolute;top:10px;left:10px;margin:0;background:#fff}
+.dispatch-pin{position:absolute;transform:translate(-50%,-50%);border:2px solid var(--sig);border-radius:50%;width:44px;height:44px;background:white;color:var(--ink);font:700 17px inherit}
+.dispatch-pin[aria-pressed=true]{background:var(--sig);color:white;border-color:white}
+.dispatch-table{overflow:auto}.dispatch-table table{width:100%;border-collapse:collapse;white-space:nowrap}.dispatch-table th,.dispatch-table td{text-align:left;padding:9px;border-bottom:1px solid var(--line)}
+.dispatch-table th{color:var(--mut);background:#edf4e9}.dispatch-table tr[aria-selected=true]{background:#e2f0df}
+.dispatch-alert time{color:inherit}.dispatch-history h2{margin-bottom:5px}.dispatch-alert .ackbox{background:#fff;color:var(--ink)}
+.over .lbl{color:#ffd7d9}
+@media(max-width:740px){.dispatch-layout{grid-template-columns:1fr}.dispatch-map{min-height:230px}}
 </style></head>
 <body>
 <div class="top"><div class="brand">
@@ -157,28 +169,75 @@ function detect(s){
 }
 
 /* ===== Экран диспетчера ===== */
+var dispatchTab='map', dispatchHouse=4, dustHistory=[];
+function recordDust(now) {
+  dustHistory=dustHistory.filter(function(sample){return now-sample.at<=3600000});
+  var last=dustHistory[dustHistory.length-1];
+  if(N.ble==='on'&&Number.isFinite(N.pm25)&&(!last||now-last.at>=15000)){
+    dustHistory.push({at:now,value:N.pm25});
+  }
+}
+function dustChart(){
+  if(dustHistory.length<2)return '<p class="mut">График появится после двух замеров.</p>';
+  var top=Math.max(1,...dustHistory.map(function(sample){return sample.value})), now=Date.now();
+  var points=dustHistory.map(function(sample){
+    return (5+290*(1-(now-sample.at)/3600000)).toFixed(1)+','+(72-64*sample.value/top).toFixed(1);
+  }).join(' ');
+  return '<h3>PM2.5 за час</h3><div class="mut">мкг/м³ · максимум '+top.toLocaleString('ru-RU',{maximumFractionDigits:2})+
+    '</div><svg viewBox="0 0 300 78" width="100%" role="img" aria-label="График PM2.5 за последние 60 минут">'+
+    '<path d="M5 8H295M5 40H295M5 72H295" stroke="#d5e0d4" fill="none"/>'+
+    '<polyline points="'+points+'" stroke="#316447" stroke-width="2.5" fill="none"/></svg>'+
+    '<div style="display:flex;justify-content:space-between" class="mut"><span>60 мин назад</span><span>Сейчас</span></div>';
+}
+function deviceReadings(){
+  var ready=N.ble==='on';
+  return [['CO',ready&&!N.warm&&N.co>=0&&N.coAge>=0&&N.coAge<15?N.co:null,'ppm'],
+    ['SO₂',ready?N.so2:null,'мг/м³'],['PM2.5',ready?N.pm25:null,'мкг/м³'],['PM10',ready?N.pm10:null,'мкг/м³']];
+}
+function metric(r){
+  return typeof r[1]==='number'?r[1].toLocaleString('ru-RU',{maximumFractionDigits:3})+' '+r[2]:'Нет данных';
+}
 function deviceHtml(){
   var ready=N.ble==='on', busyBle=N.ble==='scan'||N.ble==='link';
-  var readings=[['CO',ready&&!N.warm&&N.co>=0&&N.coAge>=0&&N.coAge<15?N.co:null,'ppm'],['SO₂',N.so2,'мг/м³'],['PM2.5',N.pm25,'мкг/м³'],['PM10',N.pm10,'мкг/м³']];
-  return '<section class="card"><h2>Прибор квартиры · Bluetooth</h2><p class="mut">'+
-    (ready?'Подключён · '+esc(N.bleName||'АэроЩит-ГО'):busyBle?'Подключение…':esc(N.bleErr||'Прибор не подключён'))+
-    '</p><div class="dispatcher-grid">'+readings.map(function(r){
-      return '<div><b>'+r[0]+'</b><br>'+(ready&&typeof r[1]==='number'?r[1].toLocaleString('ru-RU',{maximumFractionDigits:3})+' '+r[2]:'Нет данных')+'</div>';
-    }).join('')+'</div><p>Клапан · '+esc(ready&&N.valve||'нет данных')+'<br>Фильтр · '+esc(ready&&N.filter||'нет данных')+
+  if(dispatchHouse!==4)return '<section class="card"><h2>Дом '+dispatchHouse+'</h2><p class="mut">В этом доме прибор ещё не добавлен.</p></section>';
+  return '<section class="card"><h2>Дом 4 · квартира 07</h2><p class="mut">'+
+    (ready?'Bluetooth подключён · '+esc(N.bleName||'АэроЩит-ГО'):busyBle?'Подключение…':esc(N.bleErr||'Прибор не подключён'))+
+    '</p><div class="dispatcher-grid">'+deviceReadings().map(function(r){return '<div><b>'+r[0]+'</b><br>'+metric(r)+'</div>'}).join('')+
+    '</div>'+(dispatchTab==='sensors'?dustChart():'')+'<p>Клапан · '+esc(ready&&N.valve||'нет данных')+'<br>Фильтр · '+esc(ready&&N.filter||'нет данных')+
     '<br>Ресурс · '+(ready&&typeof N.resource==='number'?N.resource+'%':'нет данных')+'</p>'+
-    (NATIVE ? '<button class="btn sig" data-a="'+(ready?'bleoff':'blescan')+'"'+(busyBle?' disabled':'')+'>'+(ready?'Отключить':'Найти прибор')+'</button>':'')+'</section>';
+    (NATIVE ? '<button class="btn sig" data-a="'+(ready?'bleoff':'blescan')+'"'+(busyBle?' disabled':'')+'>'+(ready?'Отключить':'Найти прибор')+'</button>':'')+
+    '<p><button class="btn gh" data-d="alerts">Оповещения жителей</button></p></section>';
+}
+function dispatchMap(){
+  return '<div class="dispatch-layout"><section class="dispatch-map" aria-label="Условная схема района Шатуры">'+
+    (NATIVE?'<img src="file:///android_asset/dispatcher-map.webp" alt="">':'')+
+    '<p class="note">Схема района</p>'+[[2,37,38],[3,73,28],[4,73,64]].map(function(p){
+      return '<button class="dispatch-pin" data-house="'+p[0]+'" aria-label="Дом '+p[0]+'" aria-pressed="'+(dispatchHouse===p[0])+'" style="left:'+p[1]+'%;top:'+p[2]+'%">'+p[0]+'</button>';
+    }).join('')+'</section>'+deviceHtml()+'</div>';
+}
+function dispatchSensors(){
+  return '<div class="dispatch-layout"><section class="card dispatch-table"><h2>Квартиры и датчики</h2><table><thead><tr><th>Квартира</th><th>Связь</th>'+
+    deviceReadings().map(function(r){return '<th>'+r[0]+'</th>'}).join('')+'</tr></thead><tbody><tr aria-selected="true"><th><button class="btn gh" data-house="4">Дом 4 · кв. 07</button></th><td>'+
+    (N.ble==='on'?'На связи':'Нет связи')+'</td>'+deviceReadings().map(function(r){return '<td>'+metric(r)+'</td>'}).join('')+
+    '</tr></tbody></table></section>'+deviceHtml()+'</div>';
 }
 function stationHtml(compact){
   var intro='<h1 class="dispatch-head">Пульт диспетчера</h1><p class="mut" style="margin:0">АэроЩит-ГО · Шатура</p>';
-  var device=compact?'':deviceHtml()+(NATIVE&&typeof Android.openMap==='function'?'<button class="btn gh" onclick="Android.openMap()">Карта домов</button>':'');
-  if(!S)return intro+device+ '<section class="card"><h2>Пульт станции</h2><div class="mut">Подключаюсь к прибору 1 по адресу <span class="num">'+esc(CFG.base||'(этот сайт)')+'</span>… Телефон должен быть в той же сети Wi‑Fi, что и прибор.</div></section>';
+  var stale=!S||Date.now()-S._ok>6000;
+  intro+='<div class="row"><span class="chip '+(stale?'off':'on')+'"><i></i>'+(stale?'Нет связи с пультом':'Пульт на связи')+'</span></div>';
+  if(!compact){
+    intro+='<nav class="dispatch-nav" aria-label="Пульт диспетчера">'+[['map','Карта домов'],['sensors','Квартиры и датчики'],['alerts','Оповещения']].map(function(t){
+      return '<button class="btn gh" data-d="'+t[0]+'"'+(dispatchTab===t[0]?' aria-current="page"':'')+'>'+t[1]+'</button>';
+    }).join('')+'</nav>';
+    if(dispatchTab==='map')return intro+dispatchMap();
+    if(dispatchTab==='sensors'){dispatchHouse=4;return intro+dispatchSensors();}
+  }
+  if(!S)return intro+'<section class="card"><h2>Оповещения жителей</h2><p>Пульт недоступен. Проверьте адрес и Wi-Fi в настройках.</p></section>';
   var s=S,a=s.alarm,h=intro;
-  var stale=Date.now()-s._ok>6000;
-  h+='<div class="row" style="gap:6px"><span class="chip '+(stale?'off':'on')+'"><i></i>Прибор 1 '+(stale?'не отвечает':'на связи')+'</span><span class="chip '+(s.resOn?'on':'off')+'"><i></i>Житель '+(s.resOn?'на связи':'не в сети')+'</span></div>';
   if(alerts.length)h+='<section class="card" style="border-color:var(--sig)"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Уведомления</h2><button class="btn gh" style="min-height:34px;padding:6px 10px" data-a="dismiss">Скрыть</button></div><div class="ev" style="margin-top:8px">'+alerts.map(function(x){return '<div><span class="t num">'+new Date(x.t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+'</span><span class="l'+x.l+'" style="font-weight:600">'+esc(x.x)+'</span></div>'}).join('')+'</div></section>';
   if(a.on){
     var ack=a.ack==1?['✅','Житель в укрытии',hm(a.ackAt)]:a.ack==2?['👁','Житель прочитал тревогу',hm(a.ackAt)]:['⏳',a.noAns?'Житель не отвечает — позвоните ему':'Ждём ответа жителя',dur(a.sec)];
-    h+='<section class="card alarm"><span class="lbl">Тревога действует'+(a.at?' с '+hm(a.at):'')+'</span><h2 style="font-size:22px;margin:4px 0 0">'+KINDS[a.kind][0]+'</h2><div class="ackbox"><span style="font-size:22px">'+ack[0]+'</span><div><b>'+ack[1]+'</b><div style="font-size:13px;opacity:.85">'+ack[2]+'</div></div></div><button class="btn" style="width:100%;background:#fff;color:#8E0C20" data-a="clear">Дать отбой тревоги</button></section>';
+    h+='<section class="card alarm dispatch-alert"><span class="lbl">Дом 4 · квартира 07 · Тревога действует'+(a.at?' с '+hm(a.at):'')+'</span><h2 style="font-size:22px;margin:4px 0 0">'+KINDS[a.kind][0]+'</h2><div class="ackbox"><span style="font-size:22px">'+ack[0]+'</span><div><b>'+ack[1]+'</b><div style="font-size:13px;opacity:.85">'+ack[2]+'</div></div></div><button class="btn" style="width:100%;background:#fff;color:#8E0C20" data-a="clear"'+(stale?' disabled':'')+'>Дать отбой тревоги</button></section>';
   }else if(stale){
     h+='<section class="card"><h2>Оповещение жителей</h2><p>Ожидаем связь с пультом.</p></section>';
   }else if(pick>=0){
@@ -190,8 +249,7 @@ function stationHtml(compact){
   h+='<section class="card"><span class="lbl">Угарный газ · прибор 1 (станция)</span><div style="display:flex;align-items:flex-end;gap:8px;margin-top:6px"><span class="big num l'+s.lvl+'">'+(stale||s.warm?'—':s.co.toFixed(1).replace('.',','))+'</span><span class="mut" style="padding-bottom:5px">ppm</span><b class="l'+s.lvl+'" style="margin-left:auto;padding-bottom:5px">'+['Норма','Повышено','Опасно'][s.lvl]+'</b></div>'+
      '<div style="height:6px;background:var(--line);border-radius:3px;margin:10px 0 4px;overflow:hidden"><i style="display:block;height:100%;width:'+pct+'%;background:'+col+'"></i></div>'+
      (s.sim?'<div class="row" style="margin-top:10px"><button class="btn gh" data-a="burst">Имитировать выброс</button></div>':'')+'</section>';
-  h+=device;
-  if(!compact)h+='<section class="card"><h2>Журнал</h2><div class="ev">'+(s.ev.length?s.ev.slice(0,12).map(function(e){return '<div><span class="t num">'+hms(e)+'</span><span>'+esc(e.x)+'</span></div>'}).join(''):'<div>Событий пока нет</div>')+'</div></section>';
+  if(!compact)h+='<section class="card dispatch-history"><h2>Журнал событий</h2><div class="ev">'+(s.ev.length?s.ev.slice(0,12).map(function(e){return '<div><span class="t num">'+hms(e)+'</span><span>'+esc(e.x)+'</span></div>'}).join(''):'<div>Событий пока нет</div>')+'</div></section>';
   return h;
 }
 
@@ -264,10 +322,12 @@ function ringLocal(){
 
 /* ===== Нажатия ===== */
 document.addEventListener('click',function(e){
-  var b=e.target.closest('[data-t],[data-k],[data-a],[data-r]');if(!b)return;
+  var b=e.target.closest('[data-t],[data-k],[data-a],[data-r],[data-d],[data-house]');if(!b)return;
   beep(0); // разрешаем звук после первого касания
   var d=b.dataset;
-  if(d.t){TAB=d.t;ls('tab',TAB);cfgOpen=false;draw();return}
+  if(TAB==='station'&&d.d){dispatchTab=d.d;pick=-1;draw();return}
+  if(TAB==='station'&&d.house){dispatchHouse=Number(d.house);draw();return}
+  if(d.t){if(d.t==='station'&&TAB!=='station'){dispatchTab='map';dispatchHouse=4}TAB=d.t;ls('tab',TAB);cfgOpen=false;pick=-1;draw();return}
   if(d.k!=null&&TAB!=='res'&&S&&Date.now()-S._ok<=6000){pick=+d.k;draw();return}
   if(d.r){
     var st=+d.r;
@@ -366,6 +426,7 @@ function drawIntro(){$('intro').innerHTML=introHtml()}
 /* ===== Цикл ===== */
 function tick(){
   N=nat();
+  if(TAB==='station')recordDust(Date.now());
   if(TAB=='station'||TAB=='demo')pollStation();
   if(TAB=='res'||TAB=='demo'){if(!(NATIVE&&N.watching))pollRes();else if(!KR)pollRes()}
   draw();ringLocal();

@@ -12,6 +12,7 @@ header,main,.nav{width:min(100%,680px);margin:auto}header{padding:16px 16px 0;di
 main{padding:12px 16px calc(88px + env(safe-area-inset-bottom))}h1{font-size:clamp(28px,6vw,37px);line-height:1.13;margin:6px 0 8px;letter-spacing:-.03em}h2{font-size:19px;margin:0 0 8px}p{margin:6px 0}.muted{color:var(--muted);font-size:14px}.card{background:white;border:1px solid var(--line);border-radius:20px;padding:15px;margin-top:12px}.mint{background:var(--mint)}.amber{background:var(--amber);color:#674000}.alert{background:#fff0ee;border-color:#efb6b5;color:var(--red)}.hero{display:flex;align-items:center;gap:16px}.ring{flex:0 0 66px;height:66px;border:6px solid #80b482;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800}.hero h2{margin:0}.hero.leaf{position:relative;overflow:hidden;padding:24px 18px;min-height:110px}.hero.leaf>*{position:relative;z-index:1}.hero.leaf::after{content:"";position:absolute;inset:auto -12px -19px auto;width:128px;height:93px;background:radial-gradient(ellipse at center,#a8cc9a 38%, transparent 40%) 0 0/55px 37px;transform:rotate(-30deg);opacity:.28}.normal{border-color:#d3e2d0}.hazard{border-color:#efb6b5}.role{margin:12px 0 0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}.grid .card{margin:0}.number{font-size:clamp(19px,5vw,27px);font-weight:800}.chart{display:block;width:100%;height:28px;color:var(--green);margin-top:5px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.spread{justify-content:space-between}.stack>*+*{margin-top:9px}.separator{padding-top:8px;border-top:1px solid var(--line)}progress{width:100%;accent-color:var(--green);height:12px}
 button,input,select,textarea{font:inherit}button{cursor:pointer;min-height:44px;background:white;color:var(--ink);border:1px solid var(--line);border-radius:13px;padding:8px 11px;font-weight:650}button[aria-pressed=true],.primary{background:var(--green);color:white;border-color:var(--green)}.danger{background:var(--red);color:white;border-color:var(--red)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #236044;outline-offset:2px}.wide{width:100%}input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);background:white;color:var(--ink);border-radius:12px}label{display:block;font-weight:650}label>*{margin-top:4px}
 nav{position:fixed;inset:auto 0 0;background:white;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:2}.nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:5px 3px}.nav button{display:grid;place-items:center;gap:4px;padding:5px 1px;border-color:transparent;font-size:clamp(10px,2.7vw,13px);line-height:1}.nav button[aria-current=page]{background:var(--mint);color:var(--green)}.icon{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.map{position:relative;overflow:hidden;margin-top:12px;background:#dfead7;border-radius:20px;aspect-ratio:1.45}.map svg{width:100%;height:100%;display:block}.pin{position:absolute;padding:0;width:44px;height:44px;border-radius:50%;transform:translate(-50%,-50%)}.pin[aria-pressed=true]{border:2px solid white}.map small{position:absolute;top:8px;right:9px;border-radius:12px;background:white;padding:2px 8px}.lake{height:78px;background:linear-gradient(167deg,#c1d9bf 34%,#7dadb4 35%,#d1e6e3 79%);border-radius:13px;margin-top:10px}.bubble{max-width:90%;width:fit-content;background:#f0f3ef;border-radius:13px;padding:8px 11px;margin:5px 0;overflow-wrap:anywhere}.mine{background:var(--mint);margin-left:auto}.chat{max-height:250px;overflow:auto}.chat-form{display:grid;grid-template-columns:1fr auto;gap:7px;margin-top:10px}.cap{display:inline-grid;place-items:center;width:58px;height:58px;border:7px dotted #80b482;border-radius:50%;font-weight:800}.fine{margin-top:12px}.fact{margin-top:9px}.fact summary{cursor:pointer;font-weight:700}.scenarios{margin-top:10px}.scenarios summary{cursor:pointer;color:var(--green);font-weight:650}.scenarios .row{margin-top:7px}.list{padding-left:0;list-style:none}.list li{padding:8px 0;border-bottom:1px solid var(--line)}[hidden]{display:none!important}
+body.is-dispatch header,body.is-dispatch main{width:min(100%,1400px)}.dispatch-nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.dispatch-nav button[aria-current=page]{background:var(--green);color:white}.dispatch-layout{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:12px;align-items:start}.dispatch-layout .card{min-width:0}.dispatch-table{overflow:auto}.dispatch-table table{border-collapse:collapse;width:100%;white-space:nowrap}.dispatch-table th,.dispatch-table td{text-align:left;padding:9px;border-bottom:1px solid var(--line)}.dispatch-table thead th{background:#edf4e9}.dispatch-table tr.selected{background:#e2f0df}.district{background:#dce9d5 url('./dispatcher-map.webp') center / 100% 100% no-repeat}.district small{left:10px;right:auto}.light-ack{background:#fff}.dispatch-layout .number{font-size:clamp(17px,3vw,26px)}@media(max-width:740px){.dispatch-layout{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -41,7 +42,7 @@ function readController() {
   try { return JSON.parse(controller.state()); } catch { return {}; }
 }
 const operatorMap = Boolean(controller && location.hash === '#operator-map');
-const state = {page:operatorMap?'map':'home', scene:'city', manual:false, valve:true, fan:false, house:4, acknowledged:false};
+const state = {page:operatorMap?'map':location.hash==='#dispatcher'&&!controller?'dispatcher':'home', dispatchTab:'map', scene:'city', manual:false, valve:true, fan:false, house:4, acknowledged:false};
 const safe = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 function saved(key, fallback) {
   try { return JSON.parse(localStorage.getItem('quiet-home:' + key)) ?? fallback; }
@@ -53,6 +54,11 @@ function persist(key, value) {
 }
 const recycling = saved('recycling', [{material:'Крышки', count:24}]);
 let demoAlarm = saved('alert', null);
+let demoHistory = saved('alert-history', []);
+function logAlarm(event) {
+  demoHistory = [...saved('alert-history', []), {at:Date.now(),event}].slice(-30);
+  persist('alert-history',demoHistory);
+}
 function saveAlarm(value) { demoAlarm = value; persist('alert', value); }
 const reports = saved('reports', []);
 const messages = [];
@@ -119,13 +125,41 @@ function safety() {
     card(action('map','Карта домов','wide'))+
     card('<h2>Сотрудник станции</h2><p class="muted">Демо-чат · ответы по сценарию</p><div class="chat" id="messages" role="log">'+messages.map(m=>'<p class="bubble '+(m.mine?'mine':'')+'">'+safe(m.text)+'</p>').join('')+'</div><form id="chat" class="chat-form"><input name="message" aria-label="Сообщение" placeholder="Написать сообщение" maxlength="240" required><button class="primary">Отправить</button></form>');
 }
+const apartments = [
+  {house:2, apt:'03', x:37, y:38, readings:['0,42','0,007','18,6','33,1']},
+  {house:3, apt:'12', x:73, y:28, readings:null},
+  {house:4, apt:'07', x:73, y:64, readings:['0,9','0,012','12,4','18,4']}
+];
+const columns = ['CO','SO₂','PM2.5','PM10'];
+const units = ['мг/м³','мг/м³','мкг/м³','мкг/м³'];
+const panelTabs = [['map','Карта домов'],['sensors','Квартиры и датчики'],['alerts','Оповещения']];
+function apartmentDetail(a) {
+  return card('<h2>Дом '+a.house+' · квартира '+a.apt+'</h2><p class="muted">'+(a.readings?'Прибор подключён · демо':'Нет данных')+'</p>'+
+    '<div class="grid">'+columns.map((name,i)=>card('<strong>'+name+'</strong><div><span class="number">'+
+      (a.readings?a.readings[i]:'—')+'</span> <small>'+units[i]+'</small></div>')).join('')+'</div>'+
+    (a.house===4?'<p class="fine">Клапан открыт · фильтр выключен</p><p class="muted">Ресурс фильтра · 68%</p><progress value="68" max="100" aria-label="Ресурс фильтра"></progress>'+
+      action('dispatch-alerts','Учебное оповещение','wide role'):''));
+}
 function dispatcher() {
-  return heading('Пульт диспетчера','Учебный режим · Шатура')+
-    card('<h2>Дом 4 · квартира 07</h2><p>PM2.5 · 12,4 мкг/м³</p>'+action('map','Карта домов','wide'))+
-    card('<h2>Учебная угроза БПЛА</h2>'+
-      (demoAlarm ? '<p>Оповещение действует · '+(demoAlarm.ack?'житель прочитал':'ожидаем прочтения')+'</p>'+action('clear-demo','Дать учебный отбой','wide')
-      : state.confirm ? '<p>Отправить учебное оповещение?</p><div class="row">'+action('send-demo','Подтвердить','danger')+action('cancel-demo','Отмена')+'</div>'
-      : action('arm-demo','Создать учебное оповещение','wide')),'mint')+action('home','Вернуться к экрану жителя','wide role');
+  const title = panelTabs.find(([id])=>id===state.dispatchTab)[1];
+  const a = apartments.find(apt=>apt.house===state.house) || apartments[2];
+  return heading(title,'Пульт диспетчера · Шатура · демо-данные')+
+    '<div class="dispatch-nav" aria-label="Разделы диспетчера">'+panelTabs.map(([id,label])=>
+      '<button data-action="dispatch-'+id+'" '+(state.dispatchTab===id?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</div>'+
+    (state.dispatchTab==='map'?'<div class="dispatch-layout"><div class="map district"><small>Схема района</small>'+
+      apartments.map(({house,x,y})=>'<button type="button" class="pin" data-action="house-'+house+'" style="left:'+x+'%;top:'+y+'%" aria-label="Дом '+house+'" aria-pressed="'+(a.house===house)+'">'+house+'</button>').join('')+'</div>'+apartmentDetail(a)+'</div>'
+      :state.dispatchTab==='sensors'?'<div class="dispatch-layout">'+card('<table><thead><tr><th scope="col">Квартира</th><th scope="col">Связь</th>'+
+        columns.map((key,i)=>'<th scope="col">'+key+'<br><small>'+units[i]+'</small></th>').join('')+'</tr></thead><tbody>'+
+        apartments.map(apt=>'<tr'+(apt.house===a.house?' class="selected"':'')+'><th scope="row">'+action('house-'+apt.house,'Дом '+apt.house+' · кв. '+apt.apt)+'</th>'+
+          '<td>'+(apt.readings?'На связи':'Нет данных')+'</td>'+columns.map((_,i)=>'<td>'+(apt.readings?apt.readings[i]:'—')+'</td>').join('')+'</tr>').join('')+
+        '</tbody></table>','dispatch-table')+apartmentDetail(a)+'</div>'
+      :'<div class="dispatch-layout">'+card('<h2>Учебная угроза БПЛА</h2><p>Дом 4 · квартира 07</p>'+
+        (demoAlarm ? '<p>Начало · '+fmtTime(new Date(demoAlarm.at))+'</p>'+action('clear-demo','Дать учебный отбой','wide')
+        : state.confirm ? '<p>Отправить учебное оповещение?</p><div class="row">'+action('send-demo','Подтвердить','danger')+action('cancel-demo','Отмена')+'</div>'
+        : action('arm-demo','Создать учебное оповещение','wide')),demoAlarm?'alert':'mint')+
+        card('<h2>Подтверждение жителя</h2><p>'+(demoAlarm?(demoAlarm.ack?'Житель прочитал':'Ожидаем прочтения'):'Активных оповещений нет')+'</p>')+'</div>'+
+        card('<h2>Журнал событий</h2>'+(demoHistory.length?'<ul class="list">'+demoHistory.slice().reverse().map(e=>'<li>'+fmtTime(new Date(e.at))+' · '+e.event+'</li>').join('')+'</ul>':'<p class="muted">Событий пока нет.</p>')))+
+    action('home','Вернуться к экрану жителя','wide role');
 }
 function mapPage() {
   const house = state.house;
@@ -139,6 +173,9 @@ function mapPage() {
 }
 const pages = {home,advice,weather,eco,safety,map:mapPage,dispatcher};
 function render() {
+  const isDispatcher = state.page === 'dispatcher';
+  document.body.classList.toggle('is-dispatch', isDispatcher);
+  nav.parentElement.hidden = isDispatcher;
   nav.innerHTML = tabs.map(([id,name,path])=>'<button type="button" data-action="'+id+'" '+(state.page===id||state.page==='map'&&id==='safety'?'aria-current="page"':'')+'>'+icon(path)+name+'</button>').join('');
   app.innerHTML = pages[state.page]()+
     (state.page==='home'&&!state.live&&controller?action('live-mode','Данные по Bluetooth','wide role'):'')+
@@ -173,15 +210,25 @@ document.addEventListener('click', event => {
   if (id === 'controls' && controller) controller.openControls();
   if (id === 'live-mode') state.live = !state.live;
   if (state.page === 'dispatcher') {
+    if (id.startsWith('dispatch-')) {
+      state.dispatchTab = id.slice(9);
+      state.confirm = false;
+    }
+  }
+  if (state.page === 'dispatcher' && state.dispatchTab === 'alerts') {
     if (id === 'arm-demo') state.confirm = true;
     if (id === 'cancel-demo') state.confirm = false;
     if (id === 'send-demo' && state.confirm && !demoAlarm) {
+      logAlarm("Диспетчер отправил учебное оповещение");
       saveAlarm({at:Date.now(),ack:false});
       state.confirm = false;
     }
-    if (id === 'clear-demo') saveAlarm(null);
+    if (id === 'clear-demo' && demoAlarm) { logAlarm('Дан учебный отбой'); saveAlarm(null); }
   }
-  if (id === 'ack' && state.page === 'safety' && demoAlarm) saveAlarm({...demoAlarm,ack:true});
+  if (id === 'ack' && state.page === 'safety' && demoAlarm && !demoAlarm.ack) {
+    logAlarm('Житель прочитал оповещение');
+    saveAlarm({...demoAlarm,ack:true});
+  }
   render();
   document.querySelector('[data-action="'+id+'"]')?.focus({preventScroll:true});
 });
@@ -211,6 +258,7 @@ app.addEventListener('submit', event => {
 window.addEventListener('storage', event => {
   if (event.key !== 'quiet-home:alert') return;
   demoAlarm = saved('alert', null);
+  demoHistory = saved('alert-history', []);
   if (state.page === 'safety' || state.page === 'dispatcher') {
     // Keep an unsent chat message when an announcement changes.
     const input = document.querySelector('#chat input');
