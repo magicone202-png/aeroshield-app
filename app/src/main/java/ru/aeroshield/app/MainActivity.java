@@ -44,14 +44,16 @@ public class MainActivity extends Activity {
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().setStatusBarColor(Color.parseColor("#11181A"));
-        getWindow().setNavigationBarColor(Color.parseColor("#11181A"));
+        getWindow().setStatusBarColor(Color.parseColor("#F5F7F1"));
+        getWindow().setNavigationBarColor(Color.parseColor("#F5F7F1"));
+        getWindow().getDecorView().setSystemUiVisibility(
+            android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         WatchService.channels(this);
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#11181A"));
+        web.setBackgroundColor(Color.parseColor("#F5F7F1"));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -168,6 +170,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void openEco() {
             runOnUiThread(() -> startActivity(new android.content.Intent(MainActivity.this, ru.aeroshield.app.eco.EcoActivity.class)));
         }
+        @JavascriptInterface public void openMap() {
+            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, ru.aeroshield.app.eco.EcoActivity.class)
+                    .putExtra("showMap", true)));
+        }
         @JavascriptInterface public String state() { return Hub.toJson(); }
 
         @JavascriptInterface public void reloadUi() { web.post(MainActivity.this::loadUi); }
@@ -185,8 +191,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void ack(int st) { WatchService.sendAck(MainActivity.this, st); }
 
-        @JavascriptInterface public void bleScan() { askPermissions(); Ble.get(MainActivity.this).scan(); }
-        @JavascriptInterface public void bleOff() { Ble.get(MainActivity.this).disconnect(); }
+        @JavascriptInterface public void bleScan() { runOnUiThread(() -> { askPermissions(); Ble.get(MainActivity.this).scan(); }); }
+        @JavascriptInterface public void bleOff() { runOnUiThread(() -> Ble.get(MainActivity.this).disconnect()); }
         @JavascriptInterface public void bleSend(String cmd) { Ble.get(MainActivity.this).send(cmd); }
 
         @JavascriptInterface public void vibrate(int ms) {

@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="ui-version" content="7">
+<meta name="ui-version" content="8">
 <!-- AEROSHIELD_UI: этот файл приложение скачивает с GitHub как обновление экранов -->
 <title>АэроЩит-ГО</title>
 <style>
-:root{--bg:#11181A;--card:#182124;--line:#283438;--ink:#E7EEEC;--mut:#8D9C99;--sig:#FF7A33;--ok:#43C487;--warn:#F2B53B;--bad:#FF5468;--duty:#7CB8CB;--alarm:#8E0C20}
+:root{--bg:#F5F7F1;--card:#FFFFFF;--line:#D5E0D4;--ink:#20362B;--mut:#52645A;--sig:#316447;--ok:#316447;--warn:#8A5000;--bad:#AF3434;--duty:#316447;--alarm:#8E0C20}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,Roboto,"Segoe UI",sans-serif}
 .num{font-family:ui-monospace,"Roboto Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
@@ -18,11 +18,11 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-u
 .tabs button{flex:1;border:0;background:none;color:var(--mut);font:600 14px inherit;font-family:inherit;padding:10px 4px;border-bottom:3px solid transparent}
 .tabs button[aria-current]{color:var(--ink);border-color:var(--sig)}
 .wrap{padding:14px;display:flex;flex-direction:column;gap:12px;max-width:1100px;margin:0 auto}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
 h2{font-size:15px;margin:0 0 10px}
 .lbl{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);font-weight:700}
-.btn{border:0;border-radius:12px;padding:12px 14px;font-weight:600;font-size:15px;font-family:inherit;color:#111;background:var(--ink);min-height:46px}
-.btn.sig{background:var(--sig);color:#1A0C04}.btn.bad{background:var(--bad);color:#fff}.btn.ok{background:var(--ok);color:#06210f}
+.dispatcher-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dispatcher-grid div{background:#edf4e9;border-radius:13px;padding:10px}.dispatch-head{margin:0;font-size:30px;letter-spacing:-.03em}.btn{border:0;border-radius:12px;padding:12px 14px;font-weight:600;font-size:15px;font-family:inherit;color:#111;background:var(--ink);min-height:46px}
+.btn.sig{background:var(--sig);color:#fff}.btn.bad{background:var(--bad);color:#fff}.btn.ok{background:var(--ok);color:#fff}
 .btn.gh{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn:disabled{opacity:.45}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row .btn{flex:1}
@@ -157,24 +157,40 @@ function detect(s){
 }
 
 /* ===== Экран диспетчера ===== */
+function deviceHtml(){
+  var ready=N.ble==='on', busyBle=N.ble==='scan'||N.ble==='link';
+  var readings=[['CO',ready&&!N.warm&&N.co>=0&&N.coAge>=0&&N.coAge<15?N.co:null,'ppm'],['SO₂',N.so2,'мг/м³'],['PM2.5',N.pm25,'мкг/м³'],['PM10',N.pm10,'мкг/м³']];
+  return '<section class="card"><h2>Прибор квартиры · Bluetooth</h2><p class="mut">'+
+    (ready?'Подключён · '+esc(N.bleName||'АэроЩит-ГО'):busyBle?'Подключение…':esc(N.bleErr||'Прибор не подключён'))+
+    '</p><div class="dispatcher-grid">'+readings.map(function(r){
+      return '<div><b>'+r[0]+'</b><br>'+(ready&&typeof r[1]==='number'?r[1].toLocaleString('ru-RU',{maximumFractionDigits:3})+' '+r[2]:'Нет данных')+'</div>';
+    }).join('')+'</div><p>Клапан · '+esc(ready&&N.valve||'нет данных')+'<br>Фильтр · '+esc(ready&&N.filter||'нет данных')+
+    '<br>Ресурс · '+(ready&&typeof N.resource==='number'?N.resource+'%':'нет данных')+'</p>'+
+    (NATIVE ? '<button class="btn sig" data-a="'+(ready?'bleoff':'blescan')+'"'+(busyBle?' disabled':'')+'>'+(ready?'Отключить':'Найти прибор')+'</button>':'')+'</section>';
+}
 function stationHtml(compact){
-  if(!S)return '<section class="card"><h2>Пульт станции</h2><div class="mut">Подключаюсь к прибору 1 по адресу <span class="num">'+esc(CFG.base||'(этот сайт)')+'</span>… Телефон должен быть в той же сети Wi‑Fi, что и прибор.</div></section>';
-  var s=S,a=s.alarm,h='';
+  var intro='<h1 class="dispatch-head">Пульт диспетчера</h1><p class="mut" style="margin:0">АэроЩит-ГО · Шатура</p>';
+  var device=compact?'':deviceHtml()+(NATIVE&&typeof Android.openMap==='function'?'<button class="btn gh" onclick="Android.openMap()">Карта домов</button>':'');
+  if(!S)return intro+device+ '<section class="card"><h2>Пульт станции</h2><div class="mut">Подключаюсь к прибору 1 по адресу <span class="num">'+esc(CFG.base||'(этот сайт)')+'</span>… Телефон должен быть в той же сети Wi‑Fi, что и прибор.</div></section>';
+  var s=S,a=s.alarm,h=intro;
   var stale=Date.now()-s._ok>6000;
   h+='<div class="row" style="gap:6px"><span class="chip '+(stale?'off':'on')+'"><i></i>Прибор 1 '+(stale?'не отвечает':'на связи')+'</span><span class="chip '+(s.resOn?'on':'off')+'"><i></i>Житель '+(s.resOn?'на связи':'не в сети')+'</span></div>';
   if(alerts.length)h+='<section class="card" style="border-color:var(--sig)"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Уведомления</h2><button class="btn gh" style="min-height:34px;padding:6px 10px" data-a="dismiss">Скрыть</button></div><div class="ev" style="margin-top:8px">'+alerts.map(function(x){return '<div><span class="t num">'+new Date(x.t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+'</span><span class="l'+x.l+'" style="font-weight:600">'+esc(x.x)+'</span></div>'}).join('')+'</div></section>';
   if(a.on){
     var ack=a.ack==1?['✅','Житель в укрытии',hm(a.ackAt)]:a.ack==2?['👁','Житель прочитал тревогу',hm(a.ackAt)]:['⏳',a.noAns?'Житель не отвечает — позвоните ему':'Ждём ответа жителя',dur(a.sec)];
     h+='<section class="card alarm"><span class="lbl">Тревога действует'+(a.at?' с '+hm(a.at):'')+'</span><h2 style="font-size:22px;margin:4px 0 0">'+KINDS[a.kind][0]+'</h2><div class="ackbox"><span style="font-size:22px">'+ack[0]+'</span><div><b>'+ack[1]+'</b><div style="font-size:13px;opacity:.85">'+ack[2]+'</div></div></div><button class="btn" style="width:100%;background:#fff;color:#8E0C20" data-a="clear">Дать отбой тревоги</button></section>';
+  }else if(stale){
+    h+='<section class="card"><h2>Оповещение жителей</h2><p>Ожидаем связь с пультом.</p></section>';
   }else if(pick>=0){
     h+='<section class="card"><h2>Отправить «'+KINDS[pick][0]+'» жителю?</h2><div class="row"><button class="btn bad" data-a="send">Да, отправить</button><button class="btn gh" data-a="cancel">Отмена</button></div></section>';
   }else{
     h+='<section class="card"><h2>Оповещение жителей</h2><div class="kinds">'+KINDS.map(function(k,i){return '<button class="kind" data-k="'+i+'">'+k[0]+'<small>'+k[1]+'</small></button>'}).join('')+'</div></section>';
   }
   var pct=Math.min(100,s.co/s.danger*100),col=['var(--ok)','var(--warn)','var(--bad)'][s.lvl];
-  h+='<section class="card"><span class="lbl">Угарный газ · прибор 1 (станция)</span><div style="display:flex;align-items:flex-end;gap:8px;margin-top:6px"><span class="big num l'+s.lvl+'">'+(s.warm?'—':s.co.toFixed(1).replace('.',','))+'</span><span class="mut" style="padding-bottom:5px">ppm</span><b class="l'+s.lvl+'" style="margin-left:auto;padding-bottom:5px">'+['Норма','Повышено','Опасно'][s.lvl]+'</b></div>'+
+  h+='<section class="card"><span class="lbl">Угарный газ · прибор 1 (станция)</span><div style="display:flex;align-items:flex-end;gap:8px;margin-top:6px"><span class="big num l'+s.lvl+'">'+(stale||s.warm?'—':s.co.toFixed(1).replace('.',','))+'</span><span class="mut" style="padding-bottom:5px">ppm</span><b class="l'+s.lvl+'" style="margin-left:auto;padding-bottom:5px">'+['Норма','Повышено','Опасно'][s.lvl]+'</b></div>'+
      '<div style="height:6px;background:var(--line);border-radius:3px;margin:10px 0 4px;overflow:hidden"><i style="display:block;height:100%;width:'+pct+'%;background:'+col+'"></i></div>'+
      (s.sim?'<div class="row" style="margin-top:10px"><button class="btn gh" data-a="burst">Имитировать выброс</button></div>':'')+'</section>';
+  h+=device;
   if(!compact)h+='<section class="card"><h2>Журнал</h2><div class="ev">'+(s.ev.length?s.ev.slice(0,12).map(function(e){return '<div><span class="t num">'+hms(e)+'</span><span>'+esc(e.x)+'</span></div>'}).join(''):'<div>Событий пока нет</div>')+'</div></section>';
   return h;
 }
@@ -226,7 +242,7 @@ function draw(){
   var h;
   if(cfgOpen)h=cfgHtml();
   else if(TAB=='station')h=stationHtml(false);
-  else if(TAB=='res')h=(NATIVE && typeof Android.openEco === 'function' ? '<button onclick="Android.openEco()">Тихий дом · Открыть экодемо</button>' : '')+resHtml(false);
+  else if(TAB=='res')h=(NATIVE && typeof Android.openEco === 'function' ? '<button class="btn sig" onclick="Android.openEco()">Тихий дом · Дом и воздух</button>' : '')+resHtml(false);
   else{
     var j=alarmNow();
     h='<div class="mut" style="font-size:13px">Слева — пульт работника станции, справа — телефон жителя. Объявите тревогу и ответьте за жителя.</div><div class="demo"><div style="display:flex;flex-direction:column;gap:12px"><div class="lbl">Пульт станции</div>'+stationHtml(true)+'</div>'+
@@ -252,7 +268,7 @@ document.addEventListener('click',function(e){
   beep(0); // разрешаем звук после первого касания
   var d=b.dataset;
   if(d.t){TAB=d.t;ls('tab',TAB);cfgOpen=false;draw();return}
-  if(d.k!=null){pick=+d.k;draw();return}
+  if(d.k!=null&&TAB!=='res'&&S&&Date.now()-S._ok<=6000){pick=+d.k;draw();return}
   if(d.r){
     var st=+d.r;
     if(NATIVE&&N.watching)Android.ack(st);
@@ -278,6 +294,8 @@ document.addEventListener('click',function(e){
   if(busy)return;
   var map={send:['/api/alarm',{kind:pick},'Тревога отправлена'],clear:['/api/clear',{},'Отбой отправлен'],burst:['/api/burst',{},'Имитация выброса']};
   var m=map[a];if(!m)return;
+  if(TAB==='res'||!KS||!S||Date.now()-S._ok>6000){toast('Нет актуальной связи с пультом');return}
+  if(a==='send'&&(pick<0||S.alarm.on))return;
   m[1].k=KS;busy=true;
   req('POST',m[0],m[1]).then(function(r){busy=false;pick=-1;toast(r.code==200?m[2]:'Нет связи с прибором 1');tick()});
 });

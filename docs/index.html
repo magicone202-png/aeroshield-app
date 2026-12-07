@@ -9,7 +9,7 @@
 :root{color-scheme:light;--bg:#f5f7f1;--ink:#20362b;--green:#316447;--mint:#e2f0df;--line:#d5e0d4;--muted:#52645a;--amber:#fff1cd;--red:#a52a30}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
 header,main,.nav{width:min(100%,680px);margin:auto}header{padding:16px 16px 0;display:flex;align-items:center;gap:9px;font-weight:800}.brand{width:37px;height:40px}.badge{margin-left:auto;background:var(--mint);color:var(--green);padding:4px 11px;border-radius:20px;font-size:13px;font-weight:700}
-main{padding:12px 16px calc(88px + env(safe-area-inset-bottom))}h1{font-size:clamp(28px,6vw,37px);line-height:1.13;margin:6px 0 8px;letter-spacing:-.03em}h2{font-size:19px;margin:0 0 8px}p{margin:6px 0}.muted{color:var(--muted);font-size:14px}.card{background:white;border:1px solid var(--line);border-radius:20px;padding:15px;margin-top:12px}.mint{background:var(--mint)}.amber{background:var(--amber);color:#674000}.alert{background:#fff0ee;border-color:#efb6b5;color:var(--red)}.hero{display:flex;align-items:center;gap:16px}.ring{flex:0 0 66px;height:66px;border:6px solid #80b482;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800}.hero h2{margin:0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}.grid .card{margin:0}.number{font-size:clamp(19px,5vw,27px);font-weight:800}.chart{display:block;width:100%;height:28px;color:var(--green);margin-top:5px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.spread{justify-content:space-between}.stack>*+*{margin-top:9px}.separator{padding-top:8px;border-top:1px solid var(--line)}progress{width:100%;accent-color:var(--green);height:12px}
+main{padding:12px 16px calc(88px + env(safe-area-inset-bottom))}h1{font-size:clamp(28px,6vw,37px);line-height:1.13;margin:6px 0 8px;letter-spacing:-.03em}h2{font-size:19px;margin:0 0 8px}p{margin:6px 0}.muted{color:var(--muted);font-size:14px}.card{background:white;border:1px solid var(--line);border-radius:20px;padding:15px;margin-top:12px}.mint{background:var(--mint)}.amber{background:var(--amber);color:#674000}.alert{background:#fff0ee;border-color:#efb6b5;color:var(--red)}.hero{display:flex;align-items:center;gap:16px}.ring{flex:0 0 66px;height:66px;border:6px solid #80b482;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800}.hero h2{margin:0}.hero.leaf{position:relative;overflow:hidden;padding:24px 18px;min-height:110px}.hero.leaf>*{position:relative;z-index:1}.hero.leaf::after{content:"";position:absolute;inset:auto -12px -19px auto;width:128px;height:93px;background:radial-gradient(ellipse at center,#a8cc9a 38%, transparent 40%) 0 0/55px 37px;transform:rotate(-30deg);opacity:.28}.normal{border-color:#d3e2d0}.hazard{border-color:#efb6b5}.role{margin:12px 0 0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}.grid .card{margin:0}.number{font-size:clamp(19px,5vw,27px);font-weight:800}.chart{display:block;width:100%;height:28px;color:var(--green);margin-top:5px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.spread{justify-content:space-between}.stack>*+*{margin-top:9px}.separator{padding-top:8px;border-top:1px solid var(--line)}progress{width:100%;accent-color:var(--green);height:12px}
 button,input,select,textarea{font:inherit}button{cursor:pointer;min-height:44px;background:white;color:var(--ink);border:1px solid var(--line);border-radius:13px;padding:8px 11px;font-weight:650}button[aria-pressed=true],.primary{background:var(--green);color:white;border-color:var(--green)}.danger{background:var(--red);color:white;border-color:var(--red)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #236044;outline-offset:2px}.wide{width:100%}input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);background:white;color:var(--ink);border-radius:12px}label{display:block;font-weight:650}label>*{margin-top:4px}
 nav{position:fixed;inset:auto 0 0;background:white;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:2}.nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:5px 3px}.nav button{display:grid;place-items:center;gap:4px;padding:5px 1px;border-color:transparent;font-size:clamp(10px,2.7vw,13px);line-height:1}.nav button[aria-current=page]{background:var(--mint);color:var(--green)}.icon{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.map{position:relative;overflow:hidden;margin-top:12px;background:#dfead7;border-radius:20px;aspect-ratio:1.45}.map svg{width:100%;height:100%;display:block}.pin{position:absolute;padding:0;width:44px;height:44px;border-radius:50%;transform:translate(-50%,-50%)}.pin[aria-pressed=true]{border:2px solid white}.map small{position:absolute;top:8px;right:9px;border-radius:12px;background:white;padding:2px 8px}.lake{height:78px;background:linear-gradient(167deg,#c1d9bf 34%,#7dadb4 35%,#d1e6e3 79%);border-radius:13px;margin-top:10px}.bubble{max-width:90%;width:fit-content;background:#f0f3ef;border-radius:13px;padding:8px 11px;margin:5px 0;overflow-wrap:anywhere}.mine{background:var(--mint);margin-left:auto}.chat{max-height:250px;overflow:auto}.chat-form{display:grid;grid-template-columns:1fr auto;gap:7px;margin-top:10px}.cap{display:inline-grid;place-items:center;width:58px;height:58px;border:7px dotted #80b482;border-radius:50%;font-weight:800}.fine{margin-top:12px}.fact{margin-top:9px}.fact summary{cursor:pointer;font-weight:700}.scenarios{margin-top:10px}.scenarios summary{cursor:pointer;color:var(--green);font-weight:650}.scenarios .row{margin-top:7px}.list{padding-left:0;list-style:none}.list li{padding:8px 0;border-bottom:1px solid var(--line)}[hidden]{display:none!important}
 </style>
@@ -35,7 +35,13 @@ const scenes = {
   plant: ['Ветер от ГРЭС', 'Лучше подождать', 'Ветер со стороны ГРЭС.', 'СВ · 3,2 м/с'],
   calm: ['Штиль', 'Лучше подождать', 'Слабый ветер. В модели примеси рассеиваются медленнее.', 'Штиль · 0,3 м/с']
 };
-const state = {page:'home', scene:'city', manual:false, valve:true, fan:false, house:4, acknowledged:false};
+const controller = window.QuietDevice;
+let live = controller ? readController() : null;
+function readController() {
+  try { return JSON.parse(controller.state()); } catch { return {}; }
+}
+const operatorMap = Boolean(controller && location.hash === '#operator-map');
+const state = {page:operatorMap?'map':'home', scene:'city', manual:false, valve:true, fan:false, house:4, acknowledged:false};
 const safe = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 function saved(key, fallback) {
   try { return JSON.parse(localStorage.getItem('quiet-home:' + key)) ?? fallback; }
@@ -46,8 +52,10 @@ function persist(key, value) {
   catch {}
 }
 const recycling = saved('recycling', [{material:'Крышки', count:24}]);
+let demoAlarm = saved('alert', null);
+function saveAlarm(value) { demoAlarm = value; persist('alert', value); }
 const reports = saved('reports', []);
-const messages = [{mine:true,text:'Получила оповещение'},{mine:false,text:'Вижу ваше подтверждение'}];
+const messages = [];
 const icon = path => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
 const action = (name, label, cls='') => '<button type="button" class="'+cls+'" data-action="'+name+'">'+label+'</button>';
 const heading = (title, sub='') => '<h1 tabindex="-1">'+title+'</h1>'+(sub?'<p class="muted">'+sub+'</p>':'');
@@ -60,13 +68,26 @@ function scenario() {
     Object.entries(scenes).map(([id,s])=>'<button type="button" aria-pressed="'+(state.scene===id)+'" data-action="scene-'+id+'">'+s[0]+'</button>').join('')+'</div></details>';
 }
 function home() {
+  if (state.live) return liveHome();
   const dust = valveOpen() && state.scene !== 'city';
   const readings = [['CO','0,9','мг/м³'],['SO₂',dust&&state.scene==='plant'?'0,065':'0,012','мг/м³'],['PM2.5',dust?'29,3':'12,4','мкг/м³'],['PM10',dust?'43,4':'18,4','мкг/м³']];
   const chart = '<svg class="chart" viewBox="0 0 160 26" preserveAspectRatio="none" aria-label="Демонстрационный график" role="img"><path d="M0 22 Q12 21 21 14 T42 14 T62 16 T84 12 T106 16 T127 13 T149 12 L160 7" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
   return heading('Дом и воздух','Квартира 07 · демонстрационные показания')+
-    card('<div class="ring">'+(dust?'58':'28')+'</div><div><h2>'+(dust?'Пыль повышена':'Воздух в норме')+'</h2><p class="muted">Индекс прототипа</p></div>','hero'+(dust?' amber':''))+
+    card('<div class="ring">'+(dust?'58':'28')+'</div><div><h2>'+(dust?'Пыль повышена':'Воздух в норме')+'</h2><p class="muted">Индекс прототипа</p></div>','hero leaf '+(dust?'amber':'normal'))+
     '<div class="grid">'+readings.map(([label,value,unit])=>card('<strong>'+label+'</strong><div><span class="number">'+value+'</span> <small>'+unit+'</small></div>'+chart)).join('')+'</div>'+
     card('<h2>Вентиляция и фильтр</h2><div class="row spread"><span>Клапан '+(valveOpen()?'открыт':'закрыт')+'</span><span>Фильтр '+(filterOn()?'работает':'выключен')+'</span></div><p class="muted">Ресурс фильтра · 68%</p><progress value="68" max="100" aria-label="Ресурс фильтра"></progress><div class="row">'+action('manual',state.manual?'Включить автоматику':'Ручной режим')+(state.manual?action('valve',valveOpen()?'Закрыть клапан':'Открыть клапан')+action('filter',filterOn()?'Выключить фильтр':'Включить фильтр'):'')+'</div>')+scenario();
+}
+function liveHome() {
+  const d = live || {};
+  const co = d.ble === 'on' && !d.warm && d.co >= 0 && d.coAge >= 0 && d.coAge < 15 ? d.co : null;
+  const rows = [['CO',co,'ppm'],['SO₂',d.so2,'мг/м³'],['PM2.5',d.pm25,'мкг/м³'],['PM10',d.pm10,'мкг/м³']];
+  return heading('Дом и воздух','Квартира 07 · данные прибора')+
+    card('<h2>Bluetooth</h2><p>'+ (d.ble === 'on' ? 'Прибор подключён' : 'Нет связи с прибором') +
+      '</p>'+action('controls','Открыть подключение','wide'))+
+    '<div class="grid">'+rows.map(([label,value,unit])=>card('<strong>'+label+'</strong><div>'+
+      (typeof value === 'number'?'<span class="number">'+value.toLocaleString('ru-RU',{maximumFractionDigits:3})+'</span> <small>'+unit+'</small>':'<p class="muted">Нет данных</p>')+'</div>')).join('')+'</div>'+
+    card('<h2>Вентиляция и фильтр</h2><p>Клапан · '+safe(d.valve ?? 'нет данных')+'</p><p>Фильтр · '+safe(d.filter ?? 'нет данных')+'</p>'+
+      '<p>Ресурс · '+(typeof d.resource === 'number'?d.resource+'%':'нет данных')+'</p>')+action('live-mode','Вернуться к экодемо','wide role');
 }
 function advice() {
   const s = scenes[state.scene];
@@ -87,25 +108,42 @@ function eco() {
     card('<h2>Журнал сбора</h2><ul class="list">'+materials.map(m=>'<li>'+m+' · '+recycling.filter(x=>x.material===m).reduce((n,x)=>n+x.count,0)+' шт.</li>').join('')+'</ul><details><summary>Пункты приёма</summary><p>Подтверждённых адресов пока нет. Уточни список принимаемых материалов перед сдачей.</p></details>');
 }
 function safety() {
-  return heading('Моя безопасность')+
-    card(' <strong>Учебное оповещение</strong><h2>Угроза БПЛА</h2><p>Диспетчер · 14:26</p>'+(state.acknowledged?'<p role="status">Прочтение отмечено в демо</p>':action('ack','Я прочитал(а)','danger wide')),'alert')+
+  const d = live || {};
+  const station = controller ? card('<h2>Связь с диспетчером</h2><p>'+
+    (d.linkOk ? (d.alarmOn ? ['Опасность БПЛА','Аварийный выброс','Учебная тревога'][d.kind] || 'Оповещение диспетчера' : 'Активных оповещений нет') : 'Нет связи с пультом')+
+    '</p>'+action('controls','Открыть экран жителя','wide'),d.linkOk&&d.alarmOn?'alert':'') : '';
+  const sample = demoAlarm ? card('<strong>Учебное оповещение</strong><h2>Угроза БПЛА</h2><p>Диспетчер · '+fmtTime(new Date(demoAlarm.at))+'</p>'+
+    (demoAlarm.ack?'<p role="status">Прочтение отмечено в демо</p>':action('ack','Я прочитал(а)','danger wide')),'alert')
+    : card('<h2>Учебные оповещения</h2><p>Активных оповещений нет</p>');
+  return heading('Моя безопасность')+station+sample+
     card(action('map','Карта домов','wide'))+
     card('<h2>Сотрудник станции</h2><p class="muted">Демо-чат · ответы по сценарию</p><div class="chat" id="messages" role="log">'+messages.map(m=>'<p class="bubble '+(m.mine?'mine':'')+'">'+safe(m.text)+'</p>').join('')+'</div><form id="chat" class="chat-form"><input name="message" aria-label="Сообщение" placeholder="Написать сообщение" maxlength="240" required><button class="primary">Отправить</button></form>');
+}
+function dispatcher() {
+  return heading('Пульт диспетчера','Учебный режим · Шатура')+
+    card('<h2>Дом 4 · квартира 07</h2><p>PM2.5 · 12,4 мкг/м³</p>'+action('map','Карта домов','wide'))+
+    card('<h2>Учебная угроза БПЛА</h2>'+
+      (demoAlarm ? '<p>Оповещение действует · '+(demoAlarm.ack?'житель прочитал':'ожидаем прочтения')+'</p>'+action('clear-demo','Дать учебный отбой','wide')
+      : state.confirm ? '<p>Отправить учебное оповещение?</p><div class="row">'+action('send-demo','Подтвердить','danger')+action('cancel-demo','Отмена')+'</div>'
+      : action('arm-demo','Создать учебное оповещение','wide')),'mint')+action('home','Вернуться к экрану жителя','wide role');
 }
 function mapPage() {
   const house = state.house;
   const dust = {2:'10,2',3:'14,8',4:'12,4'};
   const pins = [[2,25,40],[3,72,48],[4,50,73]];
-  return heading('Карта домов','Шатура · условная схема района')+action('safety','← Моя безопасность')+
+  return heading('Карта домов','Шатура · условная схема района')+(operatorMap?action('controls','← Пульт диспетчера'):action('safety','← Моя безопасность'))+
     '<div class="map"><svg viewBox="0 0 360 245" preserveAspectRatio="none" aria-hidden="true"><rect width="360" height="245" fill="#dfead7"/><path d="M0 170Q65 150 85 245H0Z" fill="#9ac8cb"/><path d="M0 62Q160 135 360 38M110 245 215 0M120 210 360 130" stroke="#f8f6e8" stroke-width="12" fill="none"/><g fill="#b9c9ae"><rect x="61" y="46" width="70" height="25" rx="4"/><rect x="247" y="72" width="74" height="30" rx="4"/><rect x="155" y="134" width="70" height="28" rx="4"/></g><g fill="#aac39c"><circle cx="65" cy="145" r="15"/><circle cx="140" cy="30" r="18"/><circle cx="280" cy="177" r="24"/><circle cx="320" cy="209" r="14"/></g></svg><small>Схема района</small>'+
     pins.map(([id,x,y])=>'<button type="button" class="pin" data-action="house-'+id+'" style="left:'+x+'%;top:'+y+'%" aria-label="Дом '+id+'" aria-pressed="'+(id===house)+'">'+id+'</button>').join('')+'</div>'+
     card('<h2>Дом '+house+'</h2><p>PM2.5 · '+dust[house]+' мкг/м³</p><p class="muted">Демо-показание</p>')+
     card('<h2>Сообщить о запахе или золе</h2><form id="report" class="stack"><label>Что заметили<select name="kind"><option>Запах</option><option>Зола</option></select></label><label>Подробности<textarea name="note" rows="2" maxlength="240"></textarea></label><button class="primary wide">Сохранить сообщение</button></form><p class="muted" role="status">Запись сохраняется на этом устройстве. Записей: '+reports.length+'.</p>');
 }
-const pages = {home,advice,weather,eco,safety,map:mapPage};
+const pages = {home,advice,weather,eco,safety,map:mapPage,dispatcher};
 function render() {
   nav.innerHTML = tabs.map(([id,name,path])=>'<button type="button" data-action="'+id+'" '+(state.page===id||state.page==='map'&&id==='safety'?'aria-current="page"':'')+'>'+icon(path)+name+'</button>').join('');
-  app.innerHTML = pages[state.page]();
+  app.innerHTML = pages[state.page]()+
+    (state.page==='home'&&!state.live&&controller?action('live-mode','Данные по Bluetooth','wide role'):'')+
+    (state.page==='safety'&&!controller?action('dispatcher','Учебный пульт диспетчера','wide role'):'');
+  document.querySelector('.badge').textContent = state.page==='home'&&state.live?'Bluetooth':'Демо';
   const log = document.getElementById('messages');
   if (log) log.scrollTop = log.scrollHeight;
 }
@@ -132,7 +170,18 @@ document.addEventListener('click', event => {
   }
   if (id === 'valve') state.valve = !state.valve;
   if (id === 'filter') state.fan = !state.fan;
-  if (id === 'ack') state.acknowledged = true;
+  if (id === 'controls' && controller) controller.openControls();
+  if (id === 'live-mode') state.live = !state.live;
+  if (state.page === 'dispatcher') {
+    if (id === 'arm-demo') state.confirm = true;
+    if (id === 'cancel-demo') state.confirm = false;
+    if (id === 'send-demo' && state.confirm && !demoAlarm) {
+      saveAlarm({at:Date.now(),ack:false});
+      state.confirm = false;
+    }
+    if (id === 'clear-demo') saveAlarm(null);
+  }
+  if (id === 'ack' && state.page === 'safety' && demoAlarm) saveAlarm({...demoAlarm,ack:true});
   render();
   document.querySelector('[data-action="'+id+'"]')?.focus({preventScroll:true});
 });
@@ -159,6 +208,33 @@ app.addEventListener('submit', event => {
   render();
   if (form.id === 'chat') document.querySelector('#chat input').focus();
 });
+window.addEventListener('storage', event => {
+  if (event.key !== 'quiet-home:alert') return;
+  demoAlarm = saved('alert', null);
+  if (state.page === 'safety' || state.page === 'dispatcher') {
+    // Keep an unsent chat message when an announcement changes.
+    const input = document.querySelector('#chat input');
+    const focused = input === document.activeElement;
+    const draft = input?.value;
+    render();
+    if (draft && document.querySelector('#chat input')) document.querySelector('#chat input').value = draft;
+    if (focused) document.querySelector('#chat input')?.focus();
+  }
+});
+if (controller) setInterval(() => {
+  const previous = live;
+  live = readController();
+  if (state.page === 'home' && state.live &&
+      ['ble','co','coAge','warm','so2','pm25','pm10','valve','filter','resource'].some(k => live[k] !== previous[k])) render();
+  if (state.page === 'safety' && ['linkOk','alarmOn','kind'].some(k => live[k] !== previous[k])) {
+    const input = document.querySelector('#chat input');
+    const focused = input === document.activeElement;
+    const draft = input?.value;
+    render();
+    if (draft) document.querySelector('#chat input').value = draft;
+    if (focused) document.querySelector('#chat input').focus();
+  }
+}, 1500);
 render();
 </script>
 </body>

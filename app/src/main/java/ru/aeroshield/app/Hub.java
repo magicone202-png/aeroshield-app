@@ -8,6 +8,7 @@ import org.json.JSONObject;
  */
 public final class Hub {
     private Hub() {}
+    static final BleTelemetry telemetry = new BleTelemetry();
 
     // Bluetooth с прибором 2 (житель)
     public static volatile String bleState = "off";   // off | scan | link | on | error
@@ -36,6 +37,11 @@ public final class Hub {
             o.put("bleErr", bleError);
             o.put("co", co);
             o.put("warm", warm);
+            String[] fields = {"so2", "pm25", "pm10", "valve", "filter", "resource"};
+            Object[] values = telemetry.latest(android.os.SystemClock.elapsedRealtime());
+            if ("on".equals(bleState)) {
+                for (int i = 0; i < fields.length; i++) o.put(fields[i], values[i]);
+            }
             o.put("coAge", coAt == 0 ? -1 : (System.currentTimeMillis() - coAt) / 1000);
             o.put("watching", watching);
             o.put("linkOk", linkOk);

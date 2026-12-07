@@ -43,7 +43,7 @@ public final class Ble {
 
     private final Context ctx;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private BluetoothGatt gatt;
+    private volatile BluetoothGatt gatt;
     private BluetoothGattCharacteristic rx;
     private BluetoothLeScanner scanner;
     private boolean wantConnected = false;
@@ -99,19 +99,24 @@ public final class Ble {
 
     private final BluetoothGattCallback gattCb = new BluetoothGattCallback() {
         @Override public void onConnectionStateChange(BluetoothGatt g, int status, int state) {
+            if (g != gatt) return;
             if (state == BluetoothProfile.STATE_CONNECTED) {
                 g.discoverServices();
             } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
+                clearReadings();
                 rx = null;
                 try { g.close(); } catch (Exception ignored) {}
                 if (gatt == g) gatt = null;
                 Hub.bleState = "off";
                 // связь пропала сама — пробуем вернуть через 3 секунды
-                if (wantConnected) main.postDelayed(Ble.this::scan, 3000);
+                if (wantConnected) main.postDelayed(() -> {
+                    if (wantConnected && gatt == null && "off".equals(Hub.bleState)) scan();
+                }, 3000);
             }
         }
 
         @Override public void onServicesDiscovered(BluetoothGatt g, int status) {
+            if (g != gatt) return;
             BluetoothGattService s = g.getService(SVC);
             if (s == null) { fail("Это не прибор АэроЩит"); g.disconnect(); return; }
             BluetoothGattCharacteristic tx = s.getCharacteristic(TX);
@@ -130,13 +135,17 @@ public final class Ble {
         }
 
         @Override public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c) {
+            if (g != gatt || !TX.equals(c.getUuid())) return;
             byte[] v = c.getValue();
             if (v == null) return;
             String t = new String(v, StandardCharsets.UTF_8).trim();
+            if (Hub.telemetry.accept(t, android.os.SystemClock.elapsedRealtime())) return;
             if (t.startsWith("W")) { Hub.warm = true; Hub.coAt = System.currentTimeMillis(); return; }
             try {
                 String p = t.split(";")[0];
-                Hub.co = Double.parseDouble(p);
+                double value = Double.parseDouble(p);
+                if (!Double.isFinite(value) || value < 0) return;
+                Hub.co = value;
                 Hub.warm = false;
                 Hub.coAt = System.currentTimeMillis();
             } catch (Exception ignored) {}
@@ -161,7 +170,15 @@ public final class Ble {
         BluetoothGatt g = gatt;
         gatt = null; rx = null;
         if (g != null) { try { g.disconnect(); g.close(); } catch (Exception ignored) {} }
+        clearReadings();
         Hub.bleState = "off";
+    }
+
+    private void clearReadings() {
+        Hub.telemetry.clear();
+        Hub.co = -1;
+        Hub.coAt = 0;
+        Hub.warm = false;
     }
 
     private void fail(String msg) {
