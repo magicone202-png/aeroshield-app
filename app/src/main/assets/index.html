@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="ui-version" content="12">
+<meta name="ui-version" content="13">
 <!-- AEROSHIELD_UI: этот файл приложение скачивает с GitHub как обновление экранов -->
 <title>АэроЩит-ГО</title>
 <style>
@@ -45,7 +45,7 @@ h2{font-size:15px;margin:0 0 10px}
 .over ol{margin:0;padding-left:22px;font-size:16px;display:grid;gap:4px}
 .over .btn{width:100%}
 .phone{border:2px solid var(--line);border-radius:26px;padding:14px;position:relative;overflow:hidden;min-height:420px;background:var(--bg)}
-.phone .over{position:absolute;padding:20px 16px;justify-content:flex-start}
+.phone .over{position:relative;inset:auto;padding:20px 16px;justify-content:flex-start}
 .phone .over h1{font-size:26px}
 .demo{display:grid;gap:12px}
 @media(min-width:780px){.demo{grid-template-columns:1.2fr 1fr;align-items:start}}
@@ -142,7 +142,7 @@ function nat(){if(!NATIVE)return {};try{return JSON.parse(Android.state())}catch
 
 /* ===== Помощники ===== */
 var KINDS=[['Опасность БПЛА','Угроза атаки беспилотников, всем в укрытие'],['Аварийный выброс','Закрыть окна, оставаться дома'],['Учебная тревога','Проверка оповещения жителей']];
-var STEPS=[['Отойдите от окон','Пройдите в коридор, ванную или подвал','Не выходите до сигнала отбоя'],['Закройте окна и форточки','Выключите вытяжку','Ждите указаний диспетчера'],['Подтвердите получение кнопкой ниже','Действий в реальности не требуется']];
+var STEPS=[['Отойдите от окон','Пройдите в коридор, ванную или подвал','Не выходите до сигнала отбоя'],['Если вы в помещении, закройте окна и двери','Отключите приточную вентиляцию','Следуйте официальным указаниям об укрытии или эвакуации; обычная маска не защищает от всех газов'],['Подтвердите получение кнопкой ниже','Действий в реальности не требуется']];
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function hm(t){if(!t)return'';return new Date(t*1000).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
@@ -183,6 +183,10 @@ function detect(s){
 
 /* ===== Экран диспетчера ===== */
 var dispatchTab='map', dispatchHouse=4, dustHistory=[];
+var demoAlarm=null,demoHouse=4,demoLog=[];
+function demoStation(){return '<section class=card><h2>Учебный пульт · локальная демонстрация</h2><label>Дом <input id=demoHouse type=number min=1 max=99999 value='+demoHouse+'></label>'+ (demoAlarm?'<p>'+KINDS[demoAlarm.kind][0]+' · дом '+demoAlarm.house+' · '+(demoAlarm.ack?'Подтверждено':'Ожидается ответ')+'</p><button class=btn data-a=demoClear>Завершить тест</button>':KINDS.map(function(k,i){return '<button class=btn data-a=demoStart'+i+'>'+k[0]+'</button>'}).join(''))+'<p>'+demoLog.map(esc).join('<br>')+'</p></section>';}
+function demoResident(){return demoAlarm?overHtml(demoAlarm):'<section class=card>Тестовых тревог нет</section>';}
+function alertArt(kind){var shapes=['<path d="M40 60L160 60M70 35L130 85M130 35L70 85" stroke="#355a48" stroke-width="8"/><rect x="83" y="48" width="34" height="25" rx="8" fill="#355a48"/>','<rect x="105" y="15" width="70" height="80" fill="#a8d4d6" stroke="#355a48" stroke-width="5"/><path d="M140 15V95M105 55H175" stroke="#355a48" stroke-width="3"/><circle cx="57" cy="38" r="21" fill="#e4b395"/><path d="M37 42H77V56H37Z" fill="#f4f4ef"/><path d="M27 110V75Q57 54 87 75V110M80 77L113 57" fill="#6e9a80" stroke="#6e9a80" stroke-width="10"/>','<circle cx="90" cy="40" r="23" fill="#e4b395"/><path d="M64 30Q90 -3 116 30Z" fill="#fff"/><path d="M55 110V75Q90 55 125 75V110" fill="#527b66"/><rect x="82" y="70" width="35" height="44" rx="4" fill="#e8eee7"/><path d="M136 84V54Q146 40 150 62V84H168V107H136Z" fill="#e4b395"/>'];return '<svg viewBox="0 0 200 120" width="100%" style="max-height:180px;background:#e9efe5;border-radius:14px" aria-hidden="true">'+shapes[kind]+'</svg>';}
 function recordDust(now) {
   dustHistory=dustHistory.filter(function(sample){return now-sample.at<=3600000});
   var last=dustHistory[dustHistory.length-1];
@@ -212,7 +216,7 @@ function metric(r){
 }
 function deviceHtml(){
   var ready=N.ble==='on', busyBle=N.ble==='scan'||N.ble==='link';
-  if(dispatchHouse!==4)return '<section class="card"><h2>Дом '+dispatchHouse+'</h2><p class="mut">В этом доме прибор ещё не добавлен.</p></section>';
+  if(dispatchHouse!==4)return '<section class=card><h2>Дом '+dispatchHouse+'</h2><p>Датчики не подключены. Условные квартиры в разделе Демо.</p></section>';
   return '<section class="card"><h2>Дом 4 · квартира 07</h2><p class="mut">'+
     (ready?'Bluetooth подключён · '+esc(N.bleName||'АэроЩит-ГО'):busyBle?'Подключение…':esc(N.bleErr||'Прибор не подключён'))+
     '</p><div class="dispatcher-grid">'+deviceReadings().map(function(r){return '<div><b>'+r[0]+'</b><br>'+metric(r)+'</div>'}).join('')+
@@ -243,7 +247,7 @@ function stationHtml(compact){
       return '<button class="btn gh" data-d="'+t[0]+'"'+(dispatchTab===t[0]?' aria-current="page"':'')+'>'+t[1]+'</button>';
     }).join('')+'</nav>';
     if(dispatchTab==='map')return intro+dispatchMap();
-    if(dispatchTab==='sensors'){dispatchHouse=4;return intro+dispatchSensors();}
+    if(dispatchTab==='sensors'){return intro+dispatchSensors();}
   }
   if(!S)return intro+'<section class="card"><h2>Оповещения жителей</h2><p>Пульт недоступен. Проверьте адрес и Wi-Fi в настройках.</p></section>';
   var s=S,a=s.alarm,h=intro;
@@ -272,9 +276,9 @@ function alarmNow(){ // тревога глазами жителя: из фон�
   return R;
 }
 function overHtml(j){
-  var st=j.ack==1?'<div class="ackbox"><span style="font-size:22px">✅</span><b>Вы отметились: в укрытии</b></div>':j.ack==2?'<div class="ackbox"><span style="font-size:22px">👁</span><b>Прочитано. Пройдите в укрытие и нажмите «Я в укрытии»</b></div>':'';
-  return '<div class="over"><div style="font-size:56px;line-height:1"><span class="pulse">⚠️</span></div><div class="lbl">Сигнал от диспетчера ГРЭС'+(j.at?' · '+hm(j.at):'')+'</div><h1>'+KINDS[j.kind][0]+'</h1><div style="font-size:16px">'+KINDS[j.kind][1]+'</div><ol>'+STEPS[j.kind].map(function(x){return '<li>'+x+'</li>'}).join('')+'</ol>'+st+
-    (j.ack!=1?'<button class="btn" style="background:#fff;color:#8E0C20" data-r="1">Я в укрытии</button>':'')+(j.ack==0?'<button class="btn gh" style="color:#fff;border-color:rgba(255,255,255,.7)" data-r="2">Понятно</button>':'')+'<div class="num" style="opacity:.9">Экстренные службы: 112</div></div>';
+  var st=j.ack==1?'<div class="ackbox"><span style="font-size:22px">✅</span><b>'+ (j.kind===0?'Вы отметились: в укрытии':'Получение подтверждено')+'</b></div>':j.ack==2?'<div class="ackbox"><span style="font-size:22px">👁</span><b>Прочитано. Пройдите в укрытие и нажмите «Я в укрытии»</b></div>':'';
+  return '<div class="over">'+alertArt(j.kind)+'<div class="lbl">'+(j.test?'ТЕСТ · дом '+j.house:'Сигнал от диспетчера ГРЭС')+(j.at?' · '+hm(j.at):'')+'</div><h1>'+KINDS[j.kind][0]+'</h1><div style="font-size:16px">'+KINDS[j.kind][1]+'</div><ol>'+STEPS[j.kind].map(function(x){return '<li>'+x+'</li>'}).join('')+'</ol>'+st+
+    (j.ack!=1?'<button class="btn" style="background:#fff;color:#8E0C20" data-r="1">'+(j.kind===0?'Я в укрытии':'Подтверждаю получение')+'</button>':'')+(j.ack==0?'<button class="btn gh" style="color:#fff;border-color:rgba(255,255,255,.7)" data-r="2">Понятно</button>':'')+'<div class="num" style="opacity:.9">Экстренные службы: 112</div></div>';
 }
 function resHtml(inPhone){
   var j=alarmNow(),h='';
@@ -315,9 +319,9 @@ function draw(){
   else if(TAB=='station')h=stationHtml(false);
   else if(TAB=='res')h=(NATIVE && typeof Android.openEco === 'function' ? '<button class="btn sig" onclick="Android.openEco()">Тихий дом · Дом и воздух</button>' : '')+resHtml(false);
   else{
-    var j=alarmNow();
-    h='<div class="mut" style="font-size:13px">Слева — пульт работника станции, справа — телефон жителя. Объявите тревогу и ответьте за жителя.</div><div class="demo"><div style="display:flex;flex-direction:column;gap:12px"><div class="lbl">Пульт станции</div>'+stationHtml(true)+'</div>'+
-      '<div><div class="lbl" style="margin-bottom:8px">Телефон жителя</div><div class="phone">'+resHtml(true)+(j&&j.on&&j.ack!=1?overHtml(j):'')+'</div></div></div>';
+    var j=demoAlarm;
+    h='<div class="mut" style="font-size:13px">Слева — пульт работника станции, справа — телефон жителя. Объявите тревогу и ответьте за жителя.</div><div class="demo"><div style="display:flex;flex-direction:column;gap:12px"><div class="lbl">Пульт станции</div>'+demoStation()+'</div>'+
+      '<div><div class="lbl" style="margin-bottom:8px">Телефон жителя</div><div class="phone">'+demoResident()+'</div></div></div>';
   }
   $('app').innerHTML=updHtml()+h+'<div class="copyr">© SkotnikovaVK, 2026 · АэроЩит‑ГО</div>';
   // красный экран на весь телефон — во вкладке «Житель»
@@ -327,8 +331,8 @@ function draw(){
 
 /* ===== Сигнал, когда фоновая охрана выключена ===== */
 function ringLocal(){
-  var j=alarmNow(); if(!j||!j.on||j.ack!=0)return;
-  if(NATIVE&&N.watching)return; // звонит фоновая служба
+  var j=TAB==='demo'?demoAlarm:alarmNow(); if(!j||!j.on||j.ack!=0)return;
+  if(TAB!=='demo'&&NATIVE&&N.watching)return; // звонит фоновая служба
   if(TAB=='station')return;
   if(Date.now()-lastRing>2500){lastRing=Date.now();beep(3,988);vib(600)}
 }
@@ -344,11 +348,14 @@ document.addEventListener('click',function(e){
   if(d.k!=null&&TAB!=='res'&&S&&Date.now()-S._ok<=6000){pick=+d.k;draw();return}
   if(d.r){
     var st=+d.r;
+    if(TAB==='demo'){if(demoAlarm){demoAlarm.ack=st;demoLog.unshift('Дом '+demoAlarm.house+': подтверждение');draw()}return;}
     if(NATIVE&&N.watching)Android.ack(st);
     else req('POST','/api/ack',{k:KR,st:st,seq:(R||{}).seq||0});
     if(R)R.ack=st; N.ack=st; toast('Ответ отправлен на пульт станции'); draw(); return;
   }
   var a=d.a;
+  if(TAB==='demo'&&a&&a.indexOf('demoStart')===0){var h=Number($('demoHouse').value);if(!Number.isInteger(h)||h<1||h>99999){toast('Введите номер дома');return}demoHouse=h;demoAlarm={on:true,kind:Number(a.slice(-1)),house:h,test:true,ack:0,at:Date.now()/1000};demoLog.unshift('Тест: дом '+h+' · '+KINDS[demoAlarm.kind][0]);draw();return}
+  if(TAB==='demo'&&a==='demoClear'){demoLog.unshift('Отбой теста');demoAlarm=null;draw();return}
   if(a=='cfg'){cfgOpen=!cfgOpen;draw();return}
   if(a=='help'){slideN=0;drawIntro();return}
   if(a=='intronext'){if(slideN<SLIDES.length-1)slideN++;drawIntro();return}
@@ -453,8 +460,8 @@ function drawIntro(){
 function tick(){
   N=nat();
   if(TAB==='station')recordDust(Date.now());
-  if(TAB=='station'||TAB=='demo')pollStation();
-  if(TAB=='res'||TAB=='demo'){if(!(NATIVE&&N.watching))pollRes();else if(!KR)pollRes()}
+  if(TAB=='station')pollStation();
+  if(TAB=='res'){if(!(NATIVE&&N.watching))pollRes();else if(!KR)pollRes()}
   draw();ringLocal();
 }
 setInterval(tick,1500);tick();

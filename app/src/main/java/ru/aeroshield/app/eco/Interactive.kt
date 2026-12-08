@@ -1,0 +1,121 @@
+package ru.aeroshield.app.eco
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.DateFormat
+import java.util.Date
+import kotlin.random.Random
+
+internal val facts = listOf(
+ Triple("pm","Что такое PM2.5?","Мелкие частицы могут проникать глубоко в дыхательные пути."),
+ Triple("caps","Как подготовить крышки к сдаче","Промыть, высушить и собрать отдельно."),
+ Triple("lake","Озёра Мещёры","Забирайте мусор после отдыха и не выливайте бытовую химию в водоёмы."),
+ Triple("window","Экономия энергии","Выключайте освещение и неиспользуемую технику."),
+ Triple("caps","Раздельный сбор бумаги","Не смешивайте чистую макулатуру с жирной упаковкой."),
+ Triple("pm","Батарейки","Храните использованные элементы отдельно и сдавайте в специализированный пункт.")
+)
+internal val lakeGroups = linkedMapOf(
+ "Шатурская" to "Святое,Муромское,Белое,Чёрное (Торбеево),Чёрное",
+ "Бордуковско-Власовская" to "Белое,Власовское,Лемешинское,Соколье,Чёрное,Ярмолы",
+ "Ивановско-Туголесская" to "Великое,Глубокое,Долгое,Линево,Миловское,Свиношное",
+ "Мишеронская" to "Кендур,Лихое",
+ "Пышлицкая" to "Белое,Валдево,Дубовое,Илмес,Лихарево,Мелдево,Круглое,Святое (Филисовский плес),Святое",
+ "Радовицкая" to "Сыльма",
+ "Рошальская" to "Озерецкое,Пиявочное,Смердячье,Юбилейное",
+ "Тельминская" to "Сереброво,Тельминское,Филинское",
+ "Черустинско-Туголесская" to "Воймега,Карасово,Удебное")
+@Composable internal fun LakeCatalog(open:(String)->Unit) {
+ var query by rememberSaveable { mutableStateOf("") }
+ OutlinedTextField(query,{query=it},label={Text("Поиск озера")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+ lakeGroups.forEach { (group,names) ->
+ val filtered=names.split(",").filter{it.contains(query,true)||group.contains(query,true)}
+ if(filtered.isNotEmpty()){Label(group,16,true);filtered.forEach{name->TextButton(onClick={open("Озеро "+name+" · "+group)}){Text(name)}}}
+ }
+ Label("Именованные озёра генплана; не полный реестр 397 водоёмов.",12)
+}
+internal data class Entry(val category:String,val item:String,val delta:Double,val at:Long)
+internal class Ledger(context:Context) {
+ private val prefs=context.getSharedPreferences("eco_ledger",Context.MODE_PRIVATE)
+ val entries=mutableStateListOf<Entry>()
+ init { runCatching { val a=JSONArray(prefs.getString("entries","[]")); for(i in 0 until a.length()){val o=a.getJSONObject(i);entries.add(Entry(o.getString("c"),o.getString("i"),o.getDouble("d"),o.getLong("t"))) } } }
+ fun total(category:String,item:String?=null)=entries.filter{it.category==category&&(item==null||it.item==item)}.sumOf{it.delta}
+ fun change(category:String,item:String,delta:Double){
+ if(!delta.isFinite()||delta==0.0||total(category,item)+delta<0)return
+ entries.add(Entry(category,item,delta,System.currentTimeMillis()))
+ val a=JSONArray();entries.forEach{a.put(JSONObject().put("c",it.category).put("i",it.item).put("d",it.delta).put("t",it.at))}
+ prefs.edit().putString("entries",a.toString()).apply()
+ }
+}
+@Composable internal fun rememberLedger():Ledger { val c=LocalContext.current;return remember(c){Ledger(c)} }
+private val materials=linkedMapOf("Крышки" to listOf("шт."),"ПЭТ-бутылки" to listOf("0,33 л","0,5 л","1 л","1,5 л","2 л","5 л"),"Бумага" to listOf("кг","листы A4"),"Батарейки" to listOf("AA","AAA","Крона","Другие"))
+private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd('0').trimEnd(',')
+@Composable private fun Counter(ledger:Ledger,category:String,item:String){
+ var input by rememberSaveable(category,item){mutableStateOf("1")}
+ val amount=input.replace(',','.').toDoubleOrNull()?.takeIf{it.isFinite()&&it>0&&it<=100000&&(item=="кг"||it%1==0.0)}
+ val total=ledger.total(category,item)
+ Label(item+" · всего "+fmt(total),16,true)
+ Row {
+ OutlinedTextField(input,{input=it.take(10)},modifier=Modifier.weight(1f),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),label={Text("Количество")})
+ TextButton(enabled=amount!=null&&total>=amount,onClick={amount?.let{ledger.change(category,item,-it)}}){Text("−")}
+ TextButton(enabled=amount!=null,onClick={amount?.let{ledger.change(category,item,it)}}){Text("+")}
+ }
+ TextButton(onClick={ledger.change(category,item,1.0)}){Text("Добавить 1")}
+}
+@Composable private fun Statistics(ledger:Ledger){
+ var days by rememberSaveable{mutableIntStateOf(0)}
+ Row{listOf(7,30,365,0).forEach{d->TextButton(onClick={days=d}){Text(if(d==0)"Всё" else d.toString()+"д")}}}
+ val rows=ledger.entries.filter{days==0||it.at>=System.currentTimeMillis()-days*86400000L}
+ materials.forEach{(category,items)->Label(category,17,true);items.forEach{item->Label(item+": "+fmt(rows.filter{it.category==category&&it.item==item}.sumOf{it.delta}),14)}}
+ val paper=rows.filter{it.category=="Бумага"}.sumOf{if(it.item=="кг")it.delta else it.delta*0.0049896}
+ Label("Макулатура: ≈ "+fmt(paper)+" кг (A4, 80 г/м²)",14)
+ Label("Количество сохранённых деревьев зависит от переработчика; без его данных не рассчитывается.",13)
+}
+@Composable private fun MapLink(query:String,label:String="Открыть карту"){
+ val c=LocalContext.current
+ TextButton(onClick={runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://yandex.ru/maps/?text="+Uri.encode(query))))}}){Text(label)}
+}
+@Composable internal fun DetailPanel(detail:String,ledger:Ledger,close:()->Unit,open:(String)->Unit){
+ AlertDialog(onDismissRequest=close,title={Label(detail,20,true)},text={
+ Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+ val fact=facts.find{it.second==detail}
+ when{
+ fact!=null->{Illustration(fact.first,Modifier.fillMaxWidth().height(120.dp));Label(fact.third,15);Label("Практический совет: уточняйте местные условия и правила приёма вторсырья.",14);TextButton(onClick={open(facts[(facts.indexOf(fact)+1)%facts.size].second)}){Text("Следующий факт")}}
+ detail in materials->{materials.getValue(detail).forEach{Counter(ledger,detail,it)};Label("Личный учёт, не подтверждение переработки.",12)}
+ detail=="Статистика"->Statistics(ledger)
+ detail=="История сдачи"->{if(ledger.entries.isEmpty())Label("Записей пока нет",14);ledger.entries.asReversed().forEach{e->Label(DateFormat.getDateTimeInstance().format(Date(e.at))+": "+e.category+" · "+e.item+" · "+fmt(e.delta),13)}}
+ detail=="Пункты приёма"->{MapLink("Шатура пункты приема вторсырья","Карта всех пунктов");listOf("Крышки","ПЭТ-бутылки","Макулатура","Батарейки").forEach{MapLink("Шатура прием "+it,"Найти: "+it)};Label("Мегабак, Рошаль, ул. Железнодорожная, рядом с № 8. Адрес опубликован в 2024 г.; виды отходов и график уточняйте.",13);MapLink("Рошаль Железнодорожная 8 Мегабак")}
+ detail.startsWith("Озеро ")->{Illustration("lake",Modifier.fillMaxWidth().height(130.dp));Label("Температура и качество воды: нет актуальных измерений.",15);MapLink(detail.substringBefore(" ·")+" Шатурский округ "+detail.substringAfter(" ·"));Label("Источник перечня: генплан ГО Шатура, том 2.",12)}
+ detail.startsWith("Дом ")->ApartmentList(detail.removePrefix("Дом ").toIntOrNull()?:4)
+ detail=="Риск НМУ"->Label("Демо-пример слабого ветра. Реальный статус уточняйте по официальным сообщениям.",14)
+ else->Label("Сообщения в демонстрации не передаются экстренным службам.",14)
+ }
+ }
+ },confirmButton={TextButton(onClick=close){Text("Закрыть")}})
+}
+@Composable internal fun HousePicker(house:Int,select:(Int)->Unit){
+ var input by rememberSaveable(house){mutableStateOf(house.toString())}
+ Row{OutlinedTextField(input,{input=it.take(5)},modifier=Modifier.weight(1f),label={Text("Номер дома (демо)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true);TextButton(onClick={input.toIntOrNull()?.takeIf{it in 1..99999}?.let(select)}){Text("Открыть")}}
+}
+@Composable internal fun ApartmentList(house:Int){
+ var tick by remember{mutableIntStateOf(0)}
+ LaunchedEffect(house){while(true){delay(3000);tick++}}
+ Label("Дом "+house+" · 12 условных квартир",18,true)
+ Label("Синтетические показания, не реальные датчики",12)
+ repeat(12){i->
+ val r=Random(house*7919+i*101+tick)
+ Panel(Modifier.padding(vertical=3.dp)){Column(Modifier.padding(10.dp)){Label("Квартира "+(i+1),15,true);Label("CO: "+fmt(r.nextDouble(0.2,1.6))+" ppm · PM2.5: "+fmt(r.nextDouble(5.0,20.0))+" мкг/м³",13);Label("PM10: "+fmt(r.nextDouble(20.0,40.0))+" мкг/м³ · "+r.nextInt(20,25)+" °C",13)}}
+ }
+}
