@@ -1,6 +1,6 @@
 {
-  "apk": 10,
-  "ui": 11,
+  "apk": 11,
+  "ui": 12,
   "apkUrl": "https://github.com/magicone202-png/aeroshield-app/releases/tag/latest",
   "note": "Номер ui поднимается при каждом изменении экранов (app/src/main/assets/index.html, meta ui-version). Номер apk — при изменении Java-кода (versionCode в app/build.gradle)."
 }

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="ui-version" content="11">
+<meta name="ui-version" content="12">
 <!-- AEROSHIELD_UI: этот файл приложение скачивает с GitHub как обновление экранов -->
 <title>АэроЩит-ГО</title>
 <style>
@@ -287,10 +287,10 @@ function resHtml(inPhone){
        (NATIVE?'<div class="row" style="margin-top:12px">'+(w?'<button class="btn gh" data-a="unwatch">Выключить охрану</button>':'<button class="btn ok" data-a="watch">Включить охрану</button>')+'</div><div class="row" style="margin-top:8px"><button class="btn gh" data-a="battery">Не усыплять приложение</button></div>':'<p class="note">Фоновая охрана работает только в установленном приложении.</p>')+'</section>';
     var b=N.ble||'off',bt={off:'Не подключён',scan:'Ищу прибор…',link:'Подключаюсь…',on:'Подключён',error:'Ошибка'}[b]||b;
     var co=N.co>=0&&N.coAge>=0&&N.coAge<15?N.co:null;
-    h+='<section class="card"><h2>Мой прибор (Bluetooth)</h2><dl class="kv"><dt>Связь</dt><dd class="'+(b=='on'?'l0':b=='error'?'l2':'')+'">'+bt+(b=='on'&&N.bleName?' · '+esc(N.bleName):'')+'</dd><dt>Угарный газ</dt><dd class="num">'+(b!='on'?'—':N.warm?'прибор прогревается':co!=null?co.toFixed(1).replace('.',',')+' ppm':'ждём данные')+'</dd></dl>'+
+    h+='<section class="card"><h2>Мой прибор (Bluetooth)</h2><dl class="kv"><dt>Связь</dt><dd class="'+(b=='on'?'l0':b=='error'?'l2':'')+'">'+bt+(b=='on'&&N.bleName?' · '+esc(N.bleName):'')+'</dd><dt>Угарный газ</dt><dd class="num">'+(b!='on'?'—':N.warm&&N.coAge>=0&&N.coAge<15?'прибор прогревается':co!=null?co.toFixed(1).replace('.',',')+' ppm':'ждём данные')+'</dd></dl>'+
        (N.bleErr&&b=='error'?'<p class="note" style="color:var(--bad)">'+esc(N.bleErr)+'</p>':'')+
-       (NATIVE?'<div class="row" style="margin-top:12px">'+(b=='on'?'<button class="btn gh" data-a="bletest">Проверить сирену</button><button class="btn gh" data-a="bleoff">Отключить</button>':'<button class="btn sig" data-a="blescan"'+(b=='scan'||b=='link'?' disabled':'')+'>Найти прибор рядом</button>')+'</div>':'<p class="note">Bluetooth работает только в установленном приложении.</p>')+
-       '<p class="note">При тревоге телефон сам включит сирену на приборе. Нажали «Я в укрытии» — сирена выключится.</p></section>';
+       (NATIVE?'<div class="row" style="margin-top:12px">'+(b=='on'?(N.bleCommands?'<button class="btn gh" data-a="bletest">Проверить сирену</button>':'')+'<button class="btn gh" data-a="bleoff">Отключить</button>':'<button class="btn sig" data-a="blescan"'+(b=='scan'||b=='link'?' disabled':'')+'>Найти прибор рядом</button>')+'</div>':'<p class="note">Bluetooth работает только в установленном приложении.</p>')+
+       (b=='on'&&!N.bleCommands?'<p class="note">По Bluetooth этот прибор передаёт CO. Оповещения приходят от пульта по Wi-Fi.</p>':'')+'</section>';
   }
   return h;
 }

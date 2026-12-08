@@ -34,6 +34,7 @@ public final class Hub {
             JSONObject o = new JSONObject();
             o.put("ble", bleState);
             o.put("bleName", bleName);
+            o.put("bleCommands", Ble.supportsCommands());
             o.put("bleErr", bleError);
             o.put("co", co);
             o.put("warm", warm);

@@ -21,7 +21,7 @@ import android.os.Looper;
 import android.os.ParcelUuid;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.UUID;
 
 /**
@@ -30,6 +30,7 @@ import java.util.UUID;
  */
 @SuppressLint("MissingPermission")
 public final class Ble {
+    private static final String STATION_NAME = "АэроЩит";
     static final UUID SVC = UUID.fromString("6e400001-a3a0-4b6f-9c3e-0a5e00000001");
     static final UUID TX  = UUID.fromString("6e400002-a3a0-4b6f-9c3e-0a5e00000001"); // прибор -> телефон
     static final UUID RX  = UUID.fromString("6e400003-a3a0-4b6f-9c3e-0a5e00000001"); // телефон -> прибор
@@ -44,7 +45,7 @@ public final class Ble {
     private final Context ctx;
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile BluetoothGatt gatt;
-    private BluetoothGattCharacteristic rx;
+    private volatile BluetoothGattCharacteristic rx;
     private BluetoothLeScanner scanner;
     private volatile boolean wantConnected = false;
     private int scanGeneration;
@@ -70,11 +71,12 @@ public final class Ble {
             ScanFilter f = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(SVC)).build();
             ScanSettings s = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
             Hub.bleState = "scan"; Hub.bleError = "";
-            scanner.startScan(Collections.singletonList(f), s, scanCb);
+            ScanFilter stationName = new ScanFilter.Builder().setDeviceName(STATION_NAME).build();
+            scanner.startScan(Arrays.asList(f, stationName), s, scanCb);
             main.postDelayed(() -> {
                 if (generation == scanGeneration && "scan".equals(Hub.bleState)) {
                     stopScan();
-                    fail("BLE-прибор не найден. Проверьте прошивку квартирного ESP32 и отключите его от второго телефона.");
+                    fail("BLE-прибор не найден. Проверьте, что BLE запущен на ESP32 «АэроЩит» и прибор свободен.");
                 }
             }, 12000);
         } catch (SecurityException e) {
@@ -93,9 +95,11 @@ public final class Ble {
             if (!"scan".equals(Hub.bleState)) return;
             stopScan();
             BluetoothDevice d = r.getDevice();
-            String n = null;
-            try { n = d.getName(); } catch (Exception ignored) {}
-            Hub.bleName = n != null ? n : "AeroShield";
+            String n = r.getScanRecord() == null ? null : r.getScanRecord().getDeviceName();
+            if (n == null) {
+                try { n = d.getName(); } catch (SecurityException ignored) {}
+            }
+            Hub.bleName = n != null ? n : STATION_NAME;
             Hub.bleState = "link";
             try {
                 BluetoothGatt next = d.connectGatt(ctx, false, gattCb, BluetoothDevice.TRANSPORT_LE);
@@ -137,7 +141,9 @@ public final class Ble {
                 return;
             }
             BluetoothGattCharacteristic tx = s.getCharacteristic(TX);
-            rx = s.getCharacteristic(RX);
+            BluetoothGattCharacteristic commands = s.getCharacteristic(RX);
+            rx = commands != null && (commands.getProperties() &
+                    BluetoothGattCharacteristic.PROPERTY_WRITE) != 0 ? commands : null;
             BluetoothGattDescriptor d = tx == null ? null : tx.getDescriptor(CCCD);
             if (d == null || !g.setCharacteristicNotification(tx, true)) {
                 connectionFailed(g, "Прибор не поддерживает уведомления с показаниями");
@@ -166,7 +172,12 @@ public final class Ble {
             if (v == null) return;
             String t = new String(v, StandardCharsets.UTF_8).trim();
             if (Hub.telemetry.accept(t, android.os.SystemClock.elapsedRealtime())) return;
-            if (t.startsWith("W")) { Hub.warm = true; Hub.coAt = System.currentTimeMillis(); return; }
+            if (t.equals("W") || t.startsWith("W;")) {
+                Hub.co = -1;
+                Hub.warm = true;
+                Hub.coAt = System.currentTimeMillis();
+                return;
+            }
             try {
                 String p = t.split(";")[0];
                 double value = Double.parseDouble(p);
@@ -178,11 +189,15 @@ public final class Ble {
         }
     };
 
+    static synchronized boolean supportsCommands() {
+        return inst != null && "on".equals(Hub.bleState) && inst.rx != null;
+    }
+
     /** Команда прибору 2: A1 — сирена, A0 — отбой, T — проверка сирены, C — калибровка. */
     public void send(String cmd) {
         BluetoothGatt g = gatt;
         BluetoothGattCharacteristic c = rx;
-        if (g == null || c == null) return;
+        if (g == null || c == null || !"on".equals(Hub.bleState)) return;
         try {
             c.setValue(cmd.getBytes(StandardCharsets.UTF_8));
             c.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
