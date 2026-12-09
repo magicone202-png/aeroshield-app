@@ -83,10 +83,17 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
  Label("Макулатура: ≈ "+fmt(paper)+" кг (A4, 80 г/м²)",14)
  Label("Количество сохранённых деревьев зависит от переработчика; без его данных не рассчитывается.",13)
 }
-@Composable private fun MapLink(query:String,label:String="Открыть карту"){
- val c=LocalContext.current
- TextButton(onClick={runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://yandex.ru/maps/?text="+Uri.encode(query))))}}){Text(label)}
+@Composable
+private fun SourceLink(url: String, label: String) {
+    val context = LocalContext.current
+    TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }) {
+        Text(label)
+    }
 }
+
+@Composable
+private fun MapLink(query: String, label: String = "Открыть карту") =
+    SourceLink("https://yandex.ru/maps/?text=" + Uri.encode(query), label)
 @Composable internal fun DetailPanel(detail:String,ledger:Ledger,close:()->Unit,open:(String)->Unit){
  AlertDialog(onDismissRequest=close,title={Label(detail,20,true)},text={
  Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -96,8 +103,8 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
  detail in materials->{materials.getValue(detail).forEach{Counter(ledger,detail,it)};Label("Личный учёт, не подтверждение переработки.",12)}
  detail=="Статистика"->Statistics(ledger)
  detail=="История сдачи"->{if(ledger.entries.isEmpty())Label("Записей пока нет",14);ledger.entries.asReversed().forEach{e->Label(DateFormat.getDateTimeInstance().format(Date(e.at))+": "+e.category+" · "+e.item+" · "+fmt(e.delta),13)}}
- detail=="Пункты приёма"->{MapLink("Шатура пункты приема вторсырья","Карта всех пунктов");listOf("Крышки","ПЭТ-бутылки","Макулатура","Батарейки").forEach{MapLink("Шатура прием "+it,"Найти: "+it)};Label("Мегабак, Рошаль, ул. Железнодорожная, рядом с № 8. Адрес опубликован в 2024 г.; виды отходов и график уточняйте.",13);MapLink("Рошаль Железнодорожная 8 Мегабак")}
- detail.startsWith("Озеро ")->{Illustration("lake",Modifier.fillMaxWidth().height(130.dp));Label("Температура и качество воды: нет актуальных измерений.",15);MapLink(detail.substringBefore(" ·")+" Шатурский округ "+detail.substringAfter(" ·"));Label("Источник перечня: генплан ГО Шатура, том 2.",12)}
+ detail=="Пункты приёма"->{MapLink("Шатура пункты приема вторсырья","Поиск точек на карте");listOf("Крышки","ПЭТ-бутылки","Макулатура","Батарейки").forEach{MapLink("Шатура прием "+it,"Найти: "+it)};Label("Мегабак, Рошаль, ул. Железнодорожная, рядом с № 8. Адрес опубликован в 2024 г.; виды отходов и график уточняйте.",13);MapLink("Рошаль Железнодорожная 8 Мегабак");SourceLink("https://www.shatura.ru/article/sdaj-starye-shiny-na-megabak-291899","Информация администрации");Label("Для остальных результатов проверяйте адрес и виды сырья у пункта приёма.",13)}
+ detail.startsWith("Озеро ")->{Illustration("lake",Modifier.fillMaxWidth().height(130.dp));Label("Температура и качество воды: нет актуальных измерений.",15);MapLink(detail.substringBefore(" ·")+" Шатурский округ "+detail.substringAfter(" ·"));SourceLink("https://www.shatura.ru/docs/doc/generalnyj-plan-gorodskogo-okruga-shatura-moskovskoj-oblasti-211217","Документ администрации · Генплан, том 2")}
  detail.startsWith("Дом ")->ApartmentList(detail.removePrefix("Дом ").toIntOrNull()?:4)
  detail=="Риск НМУ"->Label("Демо-пример слабого ветра. Реальный статус уточняйте по официальным сообщениям.",14)
  else->Label("Сообщения в демонстрации не передаются экстренным службам.",14)
@@ -114,8 +121,20 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
  LaunchedEffect(house){while(true){delay(3000);tick++}}
  Label("Дом "+house+" · 12 условных квартир",18,true)
  Label("Синтетические показания, не реальные датчики",12)
- repeat(12){i->
- val r=Random(house*7919+i*101+tick)
- Panel(Modifier.padding(vertical=3.dp)){Column(Modifier.padding(10.dp)){Label("Квартира "+(i+1),15,true);Label("CO: "+fmt(r.nextDouble(0.2,1.6))+" ppm · PM2.5: "+fmt(r.nextDouble(5.0,20.0))+" мкг/м³",13);Label("PM10: "+fmt(r.nextDouble(20.0,40.0))+" мкг/м³ · "+r.nextInt(20,25)+" °C",13)}}
+ var apartment by rememberSaveable(house) { mutableIntStateOf(1) }
+ Row(Modifier.horizontalScroll(rememberScrollState())) {
+     (1..12).forEach { number ->
+         FilterChip(selected = number == apartment, onClick = { apartment = number },
+             label = { Text(number.toString()) }, modifier = Modifier.padding(end = 4.dp))
+     }
+ }
+ val r = Random(house * 7919 + apartment * 101 + tick)
+ Panel {
+     Column(Modifier.padding(12.dp)) {
+         Label("Квартира " + apartment, 17, true)
+         Label("CO: " + fmt(r.nextDouble(0.2, 1.6)) + " ppm", 14)
+         Label("PM2.5: " + fmt(r.nextDouble(5.0, 20.0)) + " мкг/м³", 14)
+         Label("PM10: " + fmt(r.nextDouble(20.0, 40.0)) + " мкг/м³ · " + r.nextInt(20, 25) + " °C", 14)
+     }
  }
 }

@@ -46,8 +46,9 @@ private val labels = listOf("Дом", "Советник", "Погода", "Эк�
 private val icons = listOf("home", "leaf", "cloud", "sprout", "shield")
 
 @Composable
-internal fun ApprovedDesign() {
+internal fun ApprovedDesign(openControls: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var live by rememberSaveable { mutableStateOf(false) }
     var map by rememberSaveable { mutableStateOf(false) }
     var house by rememberSaveable { mutableIntStateOf(4) }
     val ledger = rememberLedger()
@@ -56,19 +57,24 @@ internal fun ApprovedDesign() {
     var message by rememberSaveable { mutableStateOf("") }
     var sent by rememberSaveable { mutableStateOf("") }
     var detail by rememberSaveable { mutableStateOf("") }
-    BackHandler(map || tab != 0) { if (map) map = false else tab = 0 }
+    BackHandler(map || live || tab != 0) {
+        when { map -> map = false; live -> live = false; else -> tab = 0 }
+    }
     MaterialTheme(colorScheme = lightColorScheme(primary = Forest, background = Paper)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Paper), contentAlignment = Alignment.TopCenter) {
-            val width = maxWidth.value
+            val width = min(maxWidth.value, 780f)
             val density = LocalDensity.current
             Box(Modifier.width(width.dp).fillMaxHeight()) {
                 CompositionLocalProvider(LocalDensity provides Density(density.density * min(width / 360f, 1.2f), density.fontScale)) {
                     Column(Modifier.fillMaxSize()) {
-                        Brand(map) { map = false }
-                        val scroll = key(tab, map) { rememberScrollState() }
+                        Brand(map || live, if (live) "Прибор" else "Демо",
+                            { if (map) map = false else live = false },
+                            { tab = 0; map = false; live = !live })
+                        val scroll = key(tab, map, live) { rememberScrollState() }
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(bottom = 8.dp)) {
                             when {
                                 map -> MapPage(house, { house = it }) { detail = it }
+                                tab == 0 && live -> LiveReadings(openControls)
                                 tab == 0 -> Home()
                                 tab == 1 -> Advisor(factIndex, { factIndex = (factIndex + 1) % facts.size }) { detail = it }
                                 tab == 2 -> Weather { detail = it }
@@ -82,7 +88,7 @@ internal fun ApprovedDesign() {
                                     })
                             }
                         }
-                        Navigation(tab) { tab = it; map = false }
+                        Navigation(tab) { tab = it; map = false; if (it != 0) live = false }
                     }
                     if (detail.isNotEmpty()) DetailPanel(detail, ledger, { detail = "" }, { detail = it })
                 }
@@ -99,7 +105,7 @@ internal fun Label(text: String, size: Int, bold: Boolean = false, color: Color 
 }
 
 @Composable
-private fun Brand(back: Boolean, onBack: () -> Unit) {
+private fun Brand(back: Boolean, mode: String, onBack: () -> Unit, onMode: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(57.dp).padding(horizontal = 19.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (back) {
@@ -110,7 +116,9 @@ private fun Brand(back: Boolean, onBack: () -> Unit) {
         Glyph("logo", Modifier.size(39.dp), Forest)
         Spacer(Modifier.width(7.dp))
         Label("АэроЩит-ГО", 20, true, modifier = Modifier.weight(1f))
-        Badge("Демо")
+        Box(Modifier.clickable(role = Role.Button, onClickLabel = "Переключить демо и прибор", onClick = onMode)) {
+            Badge(mode)
+        }
     }
 }
 
@@ -481,17 +489,19 @@ private fun MapPage(house: Int, select: (Int) -> Unit, detail: (String) -> Unit)
             .background(White).padding(horizontal = 9.dp, vertical = 5.dp)) {
             Inline("layers", "Схема района", 12)
         }
-        listOf(Triple(2, 70, 53), Triple(3, 246, 78), Triple(4, 179, 139)).forEach { (id, x, y) ->
-            Box(Modifier.offset(x.dp, y.dp).size(38.dp, 52.dp)
-                .clickable(onClickLabel = "Дом " + id) { select(id) }, contentAlignment = Alignment.TopCenter) {
-                Glyph("marker", Modifier.fillMaxSize(), Forest, house == id)
-                Label(id.toString(), 20, true, if (house == id) White else Forest, Modifier.padding(top = 7.dp))
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            listOf(Triple(2, 70, 53), Triple(3, 246, 78), Triple(4, 179, 139)).forEach { (id, x, y) ->
+                Box(Modifier.offset(maxWidth * (x / 338f), y.dp).size(38.dp, 52.dp)
+                    .clickable(onClickLabel = "Дом " + id) { select(id) }, contentAlignment = Alignment.TopCenter) {
+                    Glyph("marker", Modifier.fillMaxSize(), Forest, house == id)
+                    Label(id.toString(), 20, true, if (house == id) White else Forest, Modifier.padding(top = 7.dp))
+                }
             }
         }
     }
     Spacer(Modifier.height(11.dp))
     HousePicker(house, select)
-    ApartmentList(house)
+    Spacer(Modifier.height(9.dp))
     Panel(Modifier.height(73.dp).clickable { detail("Дом " + house) }) {
         Column(Modifier.align(Alignment.CenterStart).padding(start = 17.dp)) {
             Label("Дом " + house, 23, true)

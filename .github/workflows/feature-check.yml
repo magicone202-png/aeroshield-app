@@ -4,7 +4,7 @@ on:
     branches: ['feature/aeroshield-interactive']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -17,7 +17,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - run: node tests/demo-test.js
       - run: gradle assembleDebug --stacktrace
+      - name: Publish test APK
+        if: github.ref == 'refs/heads/feature/aeroshield-interactive'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk AeroShield-GO-1.13-test.apk
+          gh release create v1.13-test AeroShield-GO-1.13-test.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "АэроЩит-ГО 1.13 — тестовая сборка" --notes "Отдельная сборка ветки доработок. Экран «Прибор» показывает полученные показания; демонстрационные сценарии подписаны."
       - uses: actions/upload-artifact@v4
         with:
           name: AeroShield-GO-feature-apk

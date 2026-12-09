@@ -25,7 +25,7 @@ class EcoActivity : ComponentActivity() {
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
             View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         if (!intent.getBooleanExtra("showMap", false)) {
-            setContent { ApprovedDesign() }
+            setContent { ApprovedDesign(openControls = { finish() }) }
             return
         }
         val dispatcher = WebView(this).apply {
