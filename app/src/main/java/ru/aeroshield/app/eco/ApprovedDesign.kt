@@ -65,8 +65,8 @@ internal fun ApprovedDesign(openControls: () -> Unit) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Paper), contentAlignment = Alignment.TopCenter) {
             val width = maxWidth.value
             val density = LocalDensity.current
-            Box(Modifier.width(min(width, 560f).dp).fillMaxHeight()) {
-                CompositionLocalProvider(LocalDensity provides Density(density.density * min(width / 360f, 1f), density.fontScale)) {
+            Box(Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale)) {
                     Column(Modifier.fillMaxSize()) {
                         Brand(detail.isNotEmpty() || map || live, if (live) "Прибор" else "Демо",
                             { if (detail.isNotEmpty()) detail = "" else if (map) map = false else live = false },
@@ -102,8 +102,8 @@ internal fun ApprovedDesign(openControls: () -> Unit) {
 @Composable
 internal fun Label(text: String, size: Int, bold: Boolean = false, color: Color = Ink,
                   modifier: Modifier = Modifier) {
-    Text(text, modifier, color = color, fontSize = size.sp,
-        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, lineHeight = (size + 2).sp)
+    Text(text, modifier, color = color, fontSize = (size + if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 2 else 0).sp,
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, lineHeight = (size + if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 6 else 3).sp)
 }
 
 @Composable
@@ -134,7 +134,7 @@ private fun Badge(text: String, color: Color = Mint, ink: Color = Ink) {
 @Composable
 private fun Navigation(tab: Int, onTab: (Int) -> Unit) {
     Spacer(Modifier.fillMaxWidth().height(1.dp).background(Edge))
-    Row(Modifier.fillMaxWidth().height(53.dp).background(White).padding(horizontal = 4.dp),
+    Row(Modifier.fillMaxWidth().height(64.dp).background(White).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         labels.forEachIndexed { index, label ->
             val active = tab == index
@@ -155,7 +155,7 @@ private fun Page(title: String, decoration: Boolean = false, subtitle: String? =
                  content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxWidth()) {
         if (decoration) Illustration("branch", Modifier.align(Alignment.TopEnd).size(112.dp, 72.dp))
-        Column(Modifier.padding(horizontal = 11.dp)) {
+        Column(Modifier.padding(horizontal = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 20.dp else 11.dp)) {
             Column(Modifier.padding(start = 8.dp, top = 2.dp, bottom = 13.dp)) {
                 Label(title, 28, true)
                 if (subtitle != null) Label(subtitle, 16, color = Muted)
@@ -248,8 +248,10 @@ private fun Inline(icon: String, text: String, size: Int = 14, color: Color = In
 private fun Advisor(index: Int, refresh: () -> Unit, onDetail: (String) -> Unit) = Page("Советник", true) {
     Panel {
         Column {
-            ReferenceArt("window", Modifier.fillMaxWidth().heightIn(max = 300.dp).aspectRatio(1.12f), "Вид из окна на Шатурскую ГРЭС")
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                ReferenceArt("window", Modifier.fillMaxWidth().height(maxWidth * 0.72f), "Иллюстрация вида из окна на Шатурскую ГРЭС")
+            }
+            Column(Modifier.fillMaxWidth().background(White).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val fact = facts[index % facts.size]
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Inline("leaf", "Эко-факт", 19, Forest)
@@ -257,7 +259,8 @@ private fun Advisor(index: Int, refresh: () -> Unit, onDetail: (String) -> Unit)
                 }
                 Column(Modifier.fillMaxWidth().clickable { onDetail(fact.second) }) {
                     Label(fact.second, 21, true)
-                    Label(fact.third, 15)
+                    Label(fact.third, 18)
+                    Label(factDetails(fact.second), 16)
                     Label("Подробнее →", 14, true, Forest)
                 }
                 Action("Обновить факт", Modifier.height(44.dp), refresh)
@@ -288,9 +291,7 @@ private fun Fact(art: String, title: String, description: String, onDetail: (Str
 @Composable
 private fun Weather(onDetail: (String) -> Unit) {
     Box {
-        Illustration("lake", Modifier.fillMaxWidth().padding(top = 47.dp).height(64.dp))
         Page("Погода и вода", true) {
-            Spacer(Modifier.height(29.dp))
             Panel(Modifier.height(139.dp)) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 17.dp, vertical = 9.dp)) {
                     Inline("pin", "Шатура", 17)
@@ -321,16 +322,15 @@ private fun Weather(onDetail: (String) -> Unit) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Panel(Modifier.height(164.dp).clickable { onDetail("Озеро Святое · Шатурская") }) {
-                Illustration("lake", Modifier.fillMaxSize().padding(3.dp).clip(RoundedCornerShape(13.dp)))
-                Box(Modifier.fillMaxWidth().height(83.dp).background(
-                    Brush.horizontalGradient(listOf(White, White.copy(alpha = .92f), White.copy(alpha = .06f)))))
-                Column(Modifier.padding(start = 16.dp, top = 9.dp)) {
-                    Label("Озеро Святое", 23, true)
-                    Spacer(Modifier.height(4.dp))
-                    Inline("waves", "Температура: нет замера", 13)
-                    Spacer(Modifier.height(7.dp))
-                    Badge("Нет измерений")
+            Panel(Modifier.clickable { onDetail("Озеро Святое · Шатурская") }) {
+                Column(Modifier.fillMaxWidth()) {
+                    ReferenceArt("lake", Modifier.fillMaxWidth().aspectRatio(2.29f), "Иллюстрация водоёма")
+                    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        Label("Озеро Святое", 25, true)
+                        Label("Шатурская группа озёр. Открыть карточку водоёма, описание и карту.", 17)
+                        Inline("waves", "Температура: нет замера", 16)
+                        Badge("Нет измерений")
+                    }
                 }
             }
             Spacer(Modifier.height(10.dp))
