@@ -19,14 +19,14 @@ jobs:
           gradle-version: '8.9'
       - run: node tests/demo-test.js
       - run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AeroShield-GO-1.17-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
       - name: Publish test APK
         if: github.ref == 'refs/heads/feature/visual-match'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk AeroShield-GO-1.16-preview.apk
-          gh release create "v1.16-preview-${GITHUB_RUN_NUMBER}" AeroShield-GO-1.16-preview.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "АэроЩит-ГО 1.16 — тестовая сборка" --notes "Промежуточная сборка: таблица ПЭТ и пропорции изображений. Полная замена иллюстраций и визуальная проверка не завершены."
-      - uses: actions/upload-artifact@v4
-        with:
-          name: AeroShield-GO-feature-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk AeroShield-GO-1.17-preview.apk
+          gh release create "v1.17-preview-${GITHUB_RUN_NUMBER}" AeroShield-GO-1.17-preview.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "АэроЩит-ГО 1.17 — тестовая сборка" --notes "Тестовая сборка: единая таблица ПЭТ, пропорции, банка крышек, адресная учебная тревога. Фотографии сохранены. Визуальная проверка не подтверждена."
