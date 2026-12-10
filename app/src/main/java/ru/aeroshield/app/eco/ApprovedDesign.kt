@@ -53,6 +53,7 @@ internal fun ApprovedDesign(openControls: () -> Unit) {
     var house by rememberSaveable { mutableIntStateOf(4) }
     val ledger = rememberLedger()
     var factIndex by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(tab, detail) { if(tab == 1 && detail.isEmpty()) while(true) { kotlinx.coroutines.delay(20000); factIndex = (factIndex + 1) % facts.size } }
     var read by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf("") }
     var sent by rememberSaveable { mutableStateOf("") }
@@ -64,8 +65,8 @@ internal fun ApprovedDesign(openControls: () -> Unit) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Paper), contentAlignment = Alignment.TopCenter) {
             val width = maxWidth.value
             val density = LocalDensity.current
-            Box(Modifier.width(width.dp).fillMaxHeight()) {
-                CompositionLocalProvider(LocalDensity provides Density(density.density * min(width / 360f, 1.2f), density.fontScale)) {
+            Box(Modifier.width(min(width, 560f).dp).fillMaxHeight()) {
+                CompositionLocalProvider(LocalDensity provides Density(density.density * min(width / 360f, 1f), density.fontScale)) {
                     Column(Modifier.fillMaxSize()) {
                         Brand(detail.isNotEmpty() || map || live, if (live) "Прибор" else "Демо",
                             { if (detail.isNotEmpty()) detail = "" else if (map) map = false else live = false },
@@ -247,7 +248,7 @@ private fun Inline(icon: String, text: String, size: Int = 14, color: Color = In
 private fun Advisor(index: Int, refresh: () -> Unit, onDetail: (String) -> Unit) = Page("Советник", true) {
     Panel {
         Column {
-            ReferenceArt("window", Modifier.fillMaxWidth().aspectRatio(1.12f), "Вид из окна на Шатурскую ГРЭС")
+            ReferenceArt("window", Modifier.fillMaxWidth().heightIn(max = 300.dp).aspectRatio(1.12f), "Вид из окна на Шатурскую ГРЭС")
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val fact = facts[index % facts.size]
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -346,7 +347,7 @@ private fun Contribution(caps: Int, add: () -> Unit, onDetail: (String) -> Unit)
     Label("Учитывайте сданные вторичные ресурсы и свой вклад в чистую среду", 15)
     Panel(Modifier.padding(top = 12.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Illustration("jar", Modifier.fillMaxWidth().height(250.dp))
+            Illustration("jar", Modifier.size(230.dp))
             Label("Крышки", 21, true)
             Label(caps.toString() + " шт.", 34, true, Forest)
             Action("Добавить крышки", Modifier.height(48.dp), add, icon = "leaf")
@@ -371,7 +372,7 @@ private fun Rows(items: List<Pair<String, String>>, onSelect: (String) -> Unit) 
     Panel(radius = 13) {
         Column {
             items.forEachIndexed { index, (icon, text) ->
-                Row(Modifier.fillMaxWidth().height(39.dp).clickable { onSelect(text) }.padding(horizontal = 14.dp),
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onSelect(text) }.padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Glyph(icon, Modifier.size(25.dp), Forest)
                     Label(text, 15, modifier = Modifier.weight(1f).padding(start = 13.dp))
