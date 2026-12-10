@@ -192,6 +192,9 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        @JavascriptInterface public void openVisualDemo() {
+            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, ru.aeroshield.app.eco.EcoActivity.class).putExtra("visualDemo", true)));
+        }
         @JavascriptInterface public void openEco() {
             runOnUiThread(() -> startActivity(new android.content.Intent(MainActivity.this, ru.aeroshield.app.eco.EcoActivity.class)));
         }

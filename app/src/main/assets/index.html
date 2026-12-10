@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="ui-version" content="13">
+<meta name="ui-version" content="14">
 <!-- AEROSHIELD_UI: этот файл приложение скачивает с GitHub как обновление экранов -->
 <title>АэроЩит-ГО</title>
 <style>
@@ -320,7 +320,7 @@ function draw(){
   else if(TAB=='res')h=(NATIVE && typeof Android.openEco === 'function' ? '<button class="btn sig" onclick="Android.openEco()">Тихий дом · Дом и воздух</button>' : '')+resHtml(false);
   else{
     var j=demoAlarm;
-    h='<div class="mut" style="font-size:13px">Слева — пульт работника станции, справа — телефон жителя. Объявите тревогу и ответьте за жителя.</div><div class="demo"><div style="display:flex;flex-direction:column;gap:12px"><div class="lbl">Пульт станции</div>'+demoStation()+'</div>'+
+    h='<div class="mut" style="font-size:13px">Слева — пульт работника станции, справа — телефон жителя. Объявите тревогу и ответьте за жителя.</div><div class="demo"><div style="display:flex;flex-direction:column;gap:12px"><div class="lbl">Пульт станции</div>'+(NATIVE&&typeof Android.openVisualDemo==='function'?'<button class="btn sig" onclick="Android.openVisualDemo()">Открыть новый пульт и телефон жителя</button>':'')+demoStation()+'</div>'+
       '<div><div class="lbl" style="margin-bottom:8px">Телефон жителя</div><div class="phone">'+demoResident()+'</div></div></div>';
   }
   $('app').innerHTML=updHtml()+h+'<div class="copyr">© SkotnikovaVK, 2026 · АэроЩит‑ГО</div>';

@@ -63,17 +63,21 @@ internal class Ledger(context:Context) {
 private val materials=linkedMapOf("Крышки" to listOf("шт."),"ПЭТ-бутылки" to listOf("0,33 л","0,5 л","1 л","1,5 л","2 л","5 л"),"Бумага" to listOf("кг","листы A4"),"Батарейки" to listOf("AA","AAA","Крона","Другие"))
 private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd('0').trimEnd(',')
 @Composable private fun Counter(ledger:Ledger,category:String,item:String){
- var input by rememberSaveable(category,item){mutableStateOf("1")}
- val amount=input.replace(',','.').toDoubleOrNull()?.takeIf{it.isFinite()&&it>0&&it<=100000&&(item=="кг"||it%1==0.0)}
+ var input by rememberSaveable(category,item){mutableStateOf("0")}
+ val amount=input.replace(',','.').toDoubleOrNull()?.takeIf{it.isFinite()&&it>=0&&it<=100000&&(item=="кг"||it%1==0.0)}
  val total=ledger.total(category,item)
- Label(item+" · всего "+fmt(total),16,true)
- Row {
- OutlinedTextField(input,{input=it.take(10)},modifier=Modifier.weight(1f),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),label={Text("Количество")})
- TextButton(enabled=amount!=null&&total>=amount,onClick={amount?.let{ledger.change(category,item,-it)}}){Text("−")}
- TextButton(enabled=amount!=null,onClick={amount?.let{ledger.change(category,item,it)}}){Text("+")}
+ Panel {
+ Row(Modifier.padding(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+ Glyph(when(category){"ПЭТ-бутылки"->"bottle";"Бумага"->"paper";"Батарейки"->"battery";else->"leaf"},Modifier.size(28.dp))
+ Column(Modifier.weight(1f).padding(horizontal=6.dp)){Label(item,16,true);Label("Сдано: "+fmt(total),12)}
+ TextButton(enabled=total>=1,onClick={ledger.change(category,item,-1.0)}){Text("−")}
+ OutlinedTextField(input,{input=it.take(10)},modifier=Modifier.width(75.dp),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
+ TextButton(onClick={ledger.change(category,item,1.0)}){Text("+")}
  }
- TextButton(onClick={ledger.change(category,item,1.0)}){Text("Добавить 1")}
+ }
+ Action("Сохранить количество",Modifier.height(42.dp),{amount?.takeIf{it>0}?.let{ledger.change(category,item,it);input="0"}})
 }
+
 @Composable private fun Statistics(ledger:Ledger){
  var days by rememberSaveable{mutableIntStateOf(0)}
  Row{listOf(7,30,365,0).forEach{d->TextButton(onClick={days=d}){Text(if(d==0)"Всё" else d.toString()+"д")}}}
@@ -95,22 +99,35 @@ private fun SourceLink(url: String, label: String) {
 private fun MapLink(query: String, label: String = "Открыть карту") =
     SourceLink("https://yandex.ru/maps/?text=" + Uri.encode(query), label)
 @Composable internal fun DetailPanel(detail:String,ledger:Ledger,close:()->Unit,open:(String)->Unit){
- AlertDialog(onDismissRequest=close,title={Label(detail,20,true)},text={
- Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+ Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+ Label(detail,28,true)
  val fact=facts.find{it.second==detail}
  when{
  fact!=null->{Illustration(fact.first,Modifier.fillMaxWidth().height(120.dp));Label(fact.third,15);Label("Практический совет: уточняйте местные условия и правила приёма вторсырья.",14);TextButton(onClick={open(facts[(facts.indexOf(fact)+1)%facts.size].second)}){Text("Следующий факт")}}
- detail in materials->{materials.getValue(detail).forEach{Counter(ledger,detail,it)};Label("Личный учёт, не подтверждение переработки.",12)}
+ detail in materials->{
+ if(detail=="Крышки") Illustration("caps",Modifier.fillMaxWidth().height(180.dp))
+ else if(detail!="ПЭТ-бутылки") MaterialArt(detail,Modifier.fillMaxWidth().height(165.dp))
+ Label("Укажите количество сданного вторсырья",15)
+ if(detail=="Бумага"){
+ var unit by rememberSaveable{mutableStateOf("кг")}
+ Row{listOf("кг","листы A4").forEach{u->FilterChip(selected=unit==u,onClick={unit=u},label={Text(u)},modifier=Modifier.padding(end=8.dp))}}
+ Counter(ledger,detail,unit)
+ Label("Экологический эффект · расчёт по массе бумаги",16,true)
+ Label("Сохранение деревьев: нет подтверждённого коэффициента",14)
+ }else materials.getValue(detail).forEach{Counter(ledger,detail,it)}
+ Label("Личный учёт, не подтверждение переработки.",12)
+ }
  detail=="Статистика"->Statistics(ledger)
  detail=="История сдачи"->{if(ledger.entries.isEmpty())Label("Записей пока нет",14);ledger.entries.asReversed().forEach{e->Label(DateFormat.getDateTimeInstance().format(Date(e.at))+": "+e.category+" · "+e.item+" · "+fmt(e.delta),13)}}
- detail=="Пункты приёма"->{MapLink("Шатура пункты приема вторсырья","Поиск точек на карте");listOf("Крышки","ПЭТ-бутылки","Макулатура","Батарейки").forEach{MapLink("Шатура прием "+it,"Найти: "+it)};Label("Мегабак, Рошаль, ул. Железнодорожная, рядом с № 8. Адрес опубликован в 2024 г.; виды отходов и график уточняйте.",13);MapLink("Рошаль Железнодорожная 8 Мегабак");SourceLink("https://www.shatura.ru/article/sdaj-starye-shiny-na-megabak-291899","Информация администрации");Label("Для остальных результатов проверяйте адрес и виды сырья у пункта приёма.",13)}
+ detail=="Карта водоёмов"->{Illustration("lake",Modifier.fillMaxWidth().height(150.dp));MapLink("Озёра Шатурского округа");LakeCatalog(open)}
+ detail=="Пункты приёма"->{Illustration("district",Modifier.fillMaxWidth().height(240.dp));Label("Условная схема · адреса уточняйте",12);MapLink("Шатура пункты приема вторсырья","Поиск точек на карте");listOf("Крышки","ПЭТ-бутылки","Макулатура","Батарейки").forEach{MapLink("Шатура прием "+it,"Найти: "+it)};Label("Мегабак, Рошаль, ул. Железнодорожная, рядом с № 8. Адрес опубликован в 2024 г.; виды отходов и график уточняйте.",13);MapLink("Рошаль Железнодорожная 8 Мегабак");SourceLink("https://www.shatura.ru/article/sdaj-starye-shiny-na-megabak-291899","Информация администрации");Label("Для остальных результатов проверяйте адрес и виды сырья у пункта приёма.",13)}
  detail.startsWith("Озеро ")->{Illustration("lake",Modifier.fillMaxWidth().height(130.dp));Label("Температура и качество воды: нет актуальных измерений.",15);MapLink(detail.substringBefore(" ·")+" Шатурский округ "+detail.substringAfter(" ·"));SourceLink("https://www.shatura.ru/docs/doc/generalnyj-plan-gorodskogo-okruga-shatura-moskovskoj-oblasti-211217","Документ администрации · Генплан, том 2")}
  detail.startsWith("Дом ")->ApartmentList(detail.removePrefix("Дом ").toIntOrNull()?:4)
  detail=="Риск НМУ"->Label("Демо-пример слабого ветра. Реальный статус уточняйте по официальным сообщениям.",14)
  else->Label("Сообщения в демонстрации не передаются экстренным службам.",14)
  }
+ TextButton(onClick=close){Text("Назад")}
  }
- },confirmButton={TextButton(onClick=close){Text("Закрыть")}})
 }
 @Composable internal fun HousePicker(house:Int,select:(Int)->Unit){
  var input by rememberSaveable(house){mutableStateOf(house.toString())}
