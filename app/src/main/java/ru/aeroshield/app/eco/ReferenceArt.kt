@@ -16,5 +16,5 @@ internal fun ReferenceArt(name: String, modifier: Modifier, description: String?
     val bitmap = remember(context, name) {
         context.assets.open("reference/$name.webp").use { BitmapFactory.decodeStream(it).asImageBitmap() }
     }
-    Image(bitmap, contentDescription = description, modifier = modifier, contentScale = ContentScale.Crop)
+    Image(bitmap, contentDescription = description, modifier = modifier, contentScale = ContentScale.Fit)
 }
