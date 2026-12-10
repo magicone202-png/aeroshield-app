@@ -53,11 +53,11 @@ internal fun ApprovedDesign(openControls: () -> Unit) {
     var house by rememberSaveable { mutableIntStateOf(4) }
     val ledger = rememberLedger()
     var factIndex by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(tab, detail) { if(tab == 1 && detail.isEmpty()) while(true) { kotlinx.coroutines.delay(20000); factIndex = (factIndex + 1) % facts.size } }
     var read by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf("") }
     var sent by rememberSaveable { mutableStateOf("") }
     var detail by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(tab, detail) { if(tab == 1 && detail.isEmpty()) while(true) { kotlinx.coroutines.delay(20000); factIndex = (factIndex + 1) % facts.size } }
     BackHandler(detail.isNotEmpty() || map || live || tab != 0) {
         when { detail.isNotEmpty() -> detail = ""; map -> map = false; live -> live = false; else -> tab = 0 }
     }
