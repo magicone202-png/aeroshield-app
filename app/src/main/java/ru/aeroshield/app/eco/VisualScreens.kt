@@ -53,6 +53,7 @@ private val warningSteps=listOf(
 }
 @Composable internal fun DemoConsole(exit:()->Unit){
  var house by rememberSaveable{mutableIntStateOf(4)}
+ var apartment by rememberSaveable{mutableIntStateOf(7)}
  var kind by rememberSaveable{mutableIntStateOf(0)}
  var active by rememberSaveable{mutableStateOf(false)}
  var ack by rememberSaveable{mutableStateOf(false)}
@@ -69,9 +70,10 @@ private val warningSteps=listOf(
  Illustration("district",Modifier.fillMaxWidth().height(220.dp))
  HousePicker(house){if(!active)house=it}
  Row(verticalAlignment=Alignment.CenterVertically){Checkbox(all,{if(!active)all=it});Label("Все условные дома",15)}
+ if(!all){var expanded by remember{mutableStateOf(false)};Box{OutlinedButton(onClick={expanded=true},enabled=!active){Text("Квартира "+apartment+" ▾")};DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){(1..12).forEach{n->DropdownMenuItem(text={Text("Квартира "+n)},onClick={apartment=n;expanded=false})}}}}
  warningTitles.forEachIndexed{i,t->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(kind==i,{kind=i},enabled=!active);Label(t,16)}}
  Action(if(active)"Завершить тест" else "Тестовая тревога",Modifier.height(48.dp),{
- if(active){active=false;log="Отбой · "+log}else{active=true;ack=false;log="Тест · "+warningTitles[kind]+" · "+if(all)"все дома" else "дом "+house}
+ if(active){active=false;log="Отбой · "+log}else{active=true;ack=false;log="Тест · "+warningTitles[kind]+" · "+if(all)"все дома" else "дом "+house+" · кв. "+apartment}
  },Color(0xFFB53E38))
  Label(if(ack)"Получение подтверждено" else if(active)"Ожидается подтверждение" else "Тревог нет",14,true)
  Label("Журнал: "+log,13)
@@ -79,7 +81,7 @@ private val warningSteps=listOf(
  }
  val resident: @Composable ()->Unit = {
  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
- Label("Телефон жителя · дом "+house+" · кв. 07",18,true)
+ Label("Телефон жителя · дом "+house+" · кв. "+apartment,18,true)
  if(active){
  Panel(color=Color(0xFFFFE2DE)){Box(Modifier.padding(10.dp)){Label("УЧЕБНЫЙ СЦЕНАРИЙ · НЕ РЕАЛЬНАЯ ТРЕВОГА",13,true,Color(0xFFB53E38))}}
  val accent=listOf(Color(0xFFB53E38),Color(0xFFB57C22),Forest)[kind]
