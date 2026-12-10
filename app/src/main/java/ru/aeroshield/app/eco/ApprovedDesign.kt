@@ -57,7 +57,7 @@ internal fun ApprovedDesign(openControls: () -> Unit) {
     var message by rememberSaveable { mutableStateOf("") }
     var sent by rememberSaveable { mutableStateOf("") }
     var detail by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(tab, detail) { if(tab == 1 && detail.isEmpty()) while(true) { kotlinx.coroutines.delay(20000); factIndex = (factIndex + 1) % facts.size } }
+    LaunchedEffect(tab, detail, factIndex) { if(tab == 1 && detail.isEmpty()) { kotlinx.coroutines.delay(20000); factIndex = (factIndex + 1) % facts.size } }
     BackHandler(detail.isNotEmpty() || map || live || tab != 0) {
         when { detail.isNotEmpty() -> detail = ""; map -> map = false; live -> live = false; else -> tab = 0 }
     }
@@ -246,25 +246,36 @@ private fun Inline(icon: String, text: String, size: Int = 14, color: Color = In
 
 @Composable
 private fun Advisor(index: Int, refresh: () -> Unit, onDetail: (String) -> Unit) = Page("Советник", true) {
+    var windFromStation by rememberSaveable { mutableStateOf(false) }
+    var weakWind by rememberSaveable { mutableStateOf(false) }
     Panel {
-        Column {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                ReferenceArt("window", Modifier.fillMaxWidth().height(maxWidth * 0.72f), "Иллюстрация вида из окна на Шатурскую ГРЭС")
+        Column(Modifier.fillMaxWidth()) {
+            AdvisorLandscape(Modifier.fillMaxWidth().aspectRatio(1.65f))
+            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                Label("Совет по проветриванию",24,true)
+                Label("Учебный режим · выберите условия",15)
+                androidx.compose.material3.FilterChip(selected=windFromStation,onClick={windFromStation=!windFromStation},label={Text("Ветер со стороны ГРЭС")})
+                androidx.compose.material3.FilterChip(selected=weakWind,onClick={weakWind=!weakWind},label={Text("Слабый ветер")})
+                Label(if(windFromStation||weakWind)"Проверьте качество наружного воздуха перед проветриванием" else "Оцените показания наружного воздуха перед открытием окна",20,true,Forest)
+                Label(if(windFromStation||weakWind)"В учебном сценарии условия могут способствовать накоплению или переносу загрязнений. При подтверждённом загрязнении отложите проветривание." else "Направление ветра само по себе не подтверждает безопасность. Учитывайте фактические измерения и официальные предупреждения.",16)
+                Label("Реальные данные о ветре и наружных частицах не подключены.",13)
             }
-            Column(Modifier.fillMaxWidth().background(White).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val fact = facts[index % facts.size]
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Inline("leaf", "Эко-факт", 19, Forest)
-                    Label("${index % facts.size + 1} из ${facts.size}", 12)
-                }
-                Column(Modifier.fillMaxWidth().clickable { onDetail(fact.second) }) {
-                    Label(fact.second, 21, true)
-                    Label(fact.third, 18)
-                    Label(factDetails(fact.second), 16)
-                    Label("Подробнее →", 14, true, Forest)
-                }
-                Action("Обновить факт", Modifier.height(44.dp), refresh)
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Panel {
+        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            val fact=facts[index % facts.size]
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                Inline("leaf","Эко-факт",20,Forest)
+                Label("${index % facts.size + 1} из ${facts.size}",14)
             }
+            AdvisorFactArt(index % facts.size,Modifier.fillMaxWidth().height(150.dp))
+            Label(fact.second,23,true)
+            Label(fact.third,18)
+            Label(factDetails(fact.second),16)
+            TextButton(onClick={onDetail(fact.second)},modifier=Modifier.fillMaxWidth()){Text("Подробнее о факте")}
+            Action("Следующий факт",Modifier.height(52.dp),refresh)
         }
     }
 }
