@@ -44,25 +44,7 @@ private val warningSteps=listOf(
  listOf("Закройте окна и двери, если вы в помещении","Отключите приточную вентиляцию","Следуйте официальным указаниям об укрытии или эвакуации"),
  listOf("Проверка системы оповещения","Реальных действий не требуется"))
 @Composable internal fun WarningArt(kind:Int,modifier:Modifier){
- Canvas(modifier){
- scale(size.width/320f,size.height/170f,Offset.Zero){
- drawRect(Color(0xFFCADFE3),size=Size(320f,170f))
- drawOval(Color(0xFFC1D3A2),Offset(-30f,105f),Size(380f,100f))
- repeat(5){i->val x=12f+i*64;drawRect(Color(0xFFE4D1B7),Offset(x,100f),Size(48f,48f));repeat(3){j->drawRect(Color(0xFF75999D),Offset(x+6+j*13,112f),Size(8f,12f))}}
- if(kind==0){
- val c=Color(0xFF354D4A)
- listOf(Offset(82f,42f),Offset(238f,42f),Offset(95f,92f),Offset(225f,92f)).forEach { p -> drawLine(c,Offset(160f,67f),p,9f);drawOval(c,Offset(p.x-28,p.y-4),Size(56f,8f));drawCircle(Color(0xFF6D8880),8f,p)}
- drawRoundRect(c,Offset(130f,52f),Size(60f,32f),CornerRadius(9f));drawCircle(Color.Black,10f,Offset(160f,78f))
- }else{
- val skin=Color(0xFFD9A586)
- if(kind==1){drawRect(Color(0xFF805D43),Offset(175f,18f),Size(115f,130f));drawRect(Color(0xFFB9D7DD),Offset(182f,25f),Size(101f,116f));drawLine(Color.White,Offset(232f,25f),Offset(232f,141f),5f)}
- drawRoundRect(Forest,Offset(80f,84f),Size(100f,92f),CornerRadius(25f))
- drawCircle(skin,29f,Offset(130f,57f))
- if(kind==1){drawRoundRect(Color.White,Offset(119f,55f),Size(38f,19f),CornerRadius(5f));drawLine(skin,Offset(158f,105f),Offset(222f,75f),17f)}
- else{drawOval(Color.White,Offset(92f,19f),Size(76f,31f));drawRoundRect(Color(0xFF344C48),Offset(116f,105f),Size(58f,43f),CornerRadius(5f));drawLine(skin,Offset(175f,105f),Offset(212f,65f),17f);drawRoundRect(skin,Offset(205f,39f),Size(13f,35f),CornerRadius(6f))}
- }
- }
- }
+ ReferenceArt(listOf("drone","release","drill")[kind], modifier, warningTitles[kind])
 }
 @Composable internal fun DemoConsole(exit:()->Unit){
  var house by rememberSaveable{mutableIntStateOf(4)}
@@ -94,12 +76,11 @@ private val warningSteps=listOf(
  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
  Label("Телефон жителя · дом "+house+" · кв. 07",18,true)
  if(active){
- Label("УЧЕБНЫЙ СЦЕНАРИЙ · НЕ РЕАЛЬНАЯ ТРЕВОГА",13,true,Color(0xFFB53E38))
+ Panel(color=Color(0xFFFFE2DE)){Box(Modifier.padding(10.dp)){Label("УЧЕБНЫЙ СЦЕНАРИЙ · НЕ РЕАЛЬНАЯ ТРЕВОГА",13,true,Color(0xFFB53E38))}}
  val accent=listOf(Color(0xFFB53E38),Color(0xFFB57C22),Forest)[kind]
  Panel(color=accent,border=accent){Box(Modifier.padding(12.dp)){Label(warningTitles[kind],23,true,Color.White)}}
- WarningArt(kind,Modifier.fillMaxWidth().height(200.dp))
- Label("Ваши действия:",20,true)
- warningSteps[kind].forEach{Label("✓  "+it,16)}
+ WarningArt(kind,Modifier.fillMaxWidth().aspectRatio(if(kind==2) 1.36f else 1.79f))
+ Panel { Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) { Label(if(kind==2)"Проверка системы оповещения" else "Ваши действия:",20,true); warningSteps[kind].forEach{Label("✓  "+it,16)} } }
  Action(if(ack)"Получение подтверждено" else "Подтвердить получение",Modifier.height(48.dp),{ack=true})
  }else Label("Учебных тревог нет",16)
  ApartmentList(house)

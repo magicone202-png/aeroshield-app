@@ -103,7 +103,7 @@ private fun MapLink(query: String, label: String = "Открыть карту") 
  Label(detail,28,true)
  val fact=facts.find{it.second==detail}
  when{
- fact!=null->{Illustration(fact.first,Modifier.fillMaxWidth().height(120.dp));Label(fact.third,15);Label("Практический совет: уточняйте местные условия и правила приёма вторсырья.",14);TextButton(onClick={open(facts[(facts.indexOf(fact)+1)%facts.size].second)}){Text("Следующий факт")}}
+ fact!=null->{Label(fact.third,16);if(fact.first=="pm" && fact.second.contains("PM2.5")) { Label("PM2.5 — частицы диаметром до 2,5 мкм. Они образуются, в частности, при сжигании топлива и могут влиять на дыхательную и сердечно-сосудистую системы.",15);ReferenceArt("pm",Modifier.fillMaxWidth().aspectRatio(1.64f),"Иллюстрация мелких частиц") } else Illustration(fact.first,Modifier.fillMaxWidth().height(160.dp));Action("Следующий факт",Modifier.height(48.dp),{open(facts[(facts.indexOf(fact)+1)%facts.size].second)})}
  detail in materials->{
  if(detail=="Крышки") Illustration("caps",Modifier.fillMaxWidth().height(180.dp))
  else if(detail!="ПЭТ-бутылки") MaterialArt(detail,Modifier.fillMaxWidth().height(165.dp))
@@ -119,9 +119,9 @@ private fun MapLink(query: String, label: String = "Открыть карту") 
  }
  detail=="Статистика"->Statistics(ledger)
  detail=="История сдачи"->{if(ledger.entries.isEmpty())Label("Записей пока нет",14);ledger.entries.asReversed().forEach{e->Label(DateFormat.getDateTimeInstance().format(Date(e.at))+": "+e.category+" · "+e.item+" · "+fmt(e.delta),13)}}
- detail=="Карта водоёмов"->{Illustration("lake",Modifier.fillMaxWidth().height(150.dp));MapLink("Озёра Шатурского округа");LakeCatalog(open)}
+ detail=="Карта водоёмов"->{ReferenceArt("lake-map",Modifier.fillMaxWidth().aspectRatio(1.32f),"Условная карта водоёмов");Label("Иллюстративная схема · не для навигации",12);MapLink("Озёра Шатурского округа");LakeCatalog(open)}
  detail=="Пункты приёма"->{Illustration("district",Modifier.fillMaxWidth().height(240.dp));Label("Условная схема · адреса уточняйте",12);MapLink("Шатура пункты приема вторсырья","Поиск точек на карте");listOf("Крышки","ПЭТ-бутылки","Макулатура","Батарейки").forEach{MapLink("Шатура прием "+it,"Найти: "+it)};Label("Мегабак, Рошаль, ул. Железнодорожная, рядом с № 8. Адрес опубликован в 2024 г.; виды отходов и график уточняйте.",13);MapLink("Рошаль Железнодорожная 8 Мегабак");SourceLink("https://www.shatura.ru/article/sdaj-starye-shiny-na-megabak-291899","Информация администрации");Label("Для остальных результатов проверяйте адрес и виды сырья у пункта приёма.",13)}
- detail.startsWith("Озеро ")->{Illustration("lake",Modifier.fillMaxWidth().height(130.dp));Label("Температура и качество воды: нет актуальных измерений.",15);MapLink(detail.substringBefore(" ·")+" Шатурский округ "+detail.substringAfter(" ·"));SourceLink("https://www.shatura.ru/docs/doc/generalnyj-plan-gorodskogo-okruga-shatura-moskovskoj-oblasti-211217","Документ администрации · Генплан, том 2")}
+ detail.startsWith("Озеро ")->{ReferenceArt("lake",Modifier.fillMaxWidth().aspectRatio(2.29f),"Иллюстрация водоёма, не фотография");Label("Температура и качество воды: нет актуальных измерений.",15);MapLink(detail.substringBefore(" ·")+" Шатурский округ "+detail.substringAfter(" ·"));SourceLink("https://www.shatura.ru/docs/doc/generalnyj-plan-gorodskogo-okruga-shatura-moskovskoj-oblasti-211217","Документ администрации · Генплан, том 2")}
  detail.startsWith("Дом ")->ApartmentList(detail.removePrefix("Дом ").toIntOrNull()?:4)
  detail=="Риск НМУ"->Label("Демо-пример слабого ветра. Реальный статус уточняйте по официальным сообщениям.",14)
  else->Label("Сообщения в демонстрации не передаются экстренным службам.",14)

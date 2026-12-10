@@ -172,9 +172,9 @@ internal fun Panel(modifier: Modifier = Modifier, color: Color = White, radius: 
 }
 
 @Composable
-private fun Home() = Page("Дом и воздух", true, "Квартира 07") {
+private fun Home() = Page("Качество воздуха сейчас", true, "Шатура и окрестности · Демо") {
     Panel(Modifier.height(126.dp)) {
-        Illustration("branchSoft", Modifier.align(Alignment.CenterEnd).size(94.dp, 95.dp))
+        ReferenceArt("lake", Modifier.align(Alignment.CenterEnd).size(130.dp, 126.dp))
         Row(Modifier.fillMaxSize().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(108.dp), contentAlignment = Alignment.Center) {
                 Illustration("ring", Modifier.fillMaxSize())
@@ -182,7 +182,7 @@ private fun Home() = Page("Дом и воздух", true, "Квартира 07")
             }
             Spacer(Modifier.width(14.dp))
             Spacer(Modifier.height(62.dp).width(1.dp).background(Color(0xFFB9CBC0)))
-            Label("Воздух\nв норме", 23, true, modifier = Modifier.padding(start = 14.dp))
+            Column(Modifier.weight(1f).background(White.copy(alpha = .88f)).padding(8.dp)) { Label("Хорошее", 20, true); Label("Демонстрационный индекс", 13) }
         }
     }
     Spacer(Modifier.height(9.dp))
@@ -247,21 +247,21 @@ private fun Inline(icon: String, text: String, size: Int = 14, color: Color = In
 private fun Advisor(index: Int, refresh: () -> Unit, onDetail: (String) -> Unit) = Page("Советник", true) {
     Panel {
         Column {
-            Illustration("window", Modifier.fillMaxWidth().height(220.dp))
-            Column(Modifier.padding(12.dp)) {
-                Label("Проветривание", 22, true)
-                Badge("Демо · лучше подождать")
-                Inline("wind", "Ветер со стороны ГРЭС", 13, Forest)
-                Inline("lock", "Клапан закрыт", 13, Forest)
+            ReferenceArt("window", Modifier.fillMaxWidth().aspectRatio(1.12f), "Вид из окна на Шатурскую ГРЭС")
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val fact = facts[index % facts.size]
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Inline("leaf", "Эко-факт", 19, Forest)
+                    Label("${index % facts.size + 1} из ${facts.size}", 12)
+                }
+                Column(Modifier.fillMaxWidth().clickable { onDetail(fact.second) }) {
+                    Label(fact.second, 21, true)
+                    Label(fact.third, 15)
+                    Label("Подробнее →", 14, true, Forest)
+                }
+                Action("Обновить факт", Modifier.height(44.dp), refresh)
             }
         }
-    }
-    Label("Экофакты", 21, true, modifier = Modifier.padding(start = 7.dp, top = 14.dp, bottom = 10.dp))
-    Action("Обновить факты", Modifier.height(40.dp), refresh)
-    repeat(2) { offset ->
-        Spacer(Modifier.height(9.dp))
-        val fact = facts[(index + offset) % facts.size]
-        Fact(fact.first, fact.second, fact.third, onDetail)
     }
 }
 

@@ -21,8 +21,8 @@ android {
         applicationId 'ru.aeroshield.app'
         minSdk 26
         targetSdk 34
-        versionCode 15
-        versionName '1.14-visual'
+        versionCode 16
+        versionName '1.15-reference'
     }
     buildTypes {
         release { minifyEnabled false }

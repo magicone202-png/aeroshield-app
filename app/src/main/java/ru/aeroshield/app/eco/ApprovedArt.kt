@@ -131,6 +131,7 @@ internal fun Sparkline(index: Int, modifier: Modifier) {
 
 @Composable
 internal fun Illustration(name: String, modifier: Modifier) {
+    if (name in listOf("window", "lake")) { ReferenceArt(name, modifier); return }
     Canvas(modifier) {
         scale(size.width / 100f, size.height / 100f, Offset.Zero) {
             when (name) {
