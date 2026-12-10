@@ -24,8 +24,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk AeroShield-GO-1.15-reference.apk
-          gh release create v1.15-reference AeroShield-GO-1.15-reference.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "АэроЩит-ГО 1.15 — тестовая сборка" --notes "Отдельная сборка ветки доработок. Экран «Прибор» показывает полученные показания; демонстрационные сценарии подписаны."
+          cp app/build/outputs/apk/debug/app-debug.apk AeroShield-GO-1.16-preview.apk
+          gh release create "v1.16-preview-${GITHUB_RUN_NUMBER}" AeroShield-GO-1.16-preview.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "АэроЩит-ГО 1.16 — тестовая сборка" --notes "Промежуточная сборка: таблица ПЭТ и пропорции изображений. Полная замена иллюстраций и визуальная проверка не завершены."
       - uses: actions/upload-artifact@v4
         with:
           name: AeroShield-GO-feature-apk
