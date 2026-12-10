@@ -52,9 +52,11 @@ internal class Ledger(context:Context) {
  val entries=mutableStateListOf<Entry>()
  init { runCatching { val a=JSONArray(prefs.getString("entries","[]")); for(i in 0 until a.length()){val o=a.getJSONObject(i);entries.add(Entry(o.getString("c"),o.getString("i"),o.getDouble("d"),o.getLong("t"))) } } }
  fun total(category:String,item:String?=null)=entries.filter{it.category==category&&(item==null||it.item==item)}.sumOf{it.delta}
- fun change(category:String,item:String,delta:Double){
- if(!delta.isFinite()||delta==0.0||total(category,item)+delta<0)return
- entries.add(Entry(category,item,delta,System.currentTimeMillis()))
+ fun change(category:String,item:String,delta:Double) = changeBatch(category,mapOf(item to delta))
+ fun changeBatch(category:String,deltas:Map<String,Double>){
+ if(deltas.any{(item,delta)->!delta.isFinite()||total(category,item)+delta<0})return
+ val now=System.currentTimeMillis()
+ deltas.filterValues{it!=0.0}.forEach{(item,delta)->entries.add(Entry(category,item,delta,now))}
  val a=JSONArray();entries.forEach{a.put(JSONObject().put("c",it.category).put("i",it.item).put("d",it.delta).put("t",it.at))}
  prefs.edit().putString("entries",a.toString()).apply()
  }
@@ -80,23 +82,32 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
 
 @Composable private fun BottleTable(ledger:Ledger){
  val sizes=materials.getValue("ПЭТ-бутылки")
- val values=remember(ledger){mutableStateListOf<String>().apply{addAll(sizes.map{ledger.total("ПЭТ-бутылки",it).toInt().toString()})}}
+ var values by rememberSaveable { mutableStateOf(ArrayList(sizes.map{ledger.total("ПЭТ-бутылки",it).toInt().toString()})) }
+ var saved by rememberSaveable { mutableStateOf(false) }
+ fun set(i:Int,v:String){values=ArrayList(values).apply{this[i]=v};saved=false}
  val valid=values.all{it.toIntOrNull()?.let{n->n in 0..100000}==true}
- Label("Всего бутылок: "+values.sumOf{it.toIntOrNull()?:0},24,true)
- Label("Объём · количество (шт.)",14)
- sizes.forEachIndexed{i,item->
+ val count=values.sumOf{it.toIntOrNull()?:0}
+ val capacity=values.mapIndexed{i,v->(v.toIntOrNull()?:0)*listOf(.33,.5,1.0,1.5,2.0,5.0)[i]}.sum()
  Panel {
- Row(Modifier.fillMaxWidth().padding(6.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
- BottleArt(i,Modifier.width(38.dp).height(64.dp))
- Label(item,16,true,modifier=Modifier.weight(1f).padding(start=4.dp))
- TextButton(onClick={values[i]=((values[i].toIntOrNull()?:0)-1).coerceAtLeast(0).toString()}){Text("−")}
- OutlinedTextField(values[i],{v->if(v.length<=6&&v.all{it.isDigit()})values[i]=v},modifier=Modifier.width(76.dp),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=values[i].toIntOrNull()?.let{it in 0..100000}!=true)
- TextButton(onClick={values[i]=((values[i].toIntOrNull()?:0)+1).coerceAtMost(100000).toString()}){Text("+")}
+ Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+ Label("Учёт ПЭТ-бутылок",22,true)
+ Label("Всего: "+count+" шт. · объём "+fmt(capacity)+" л",16,true,Forest)
+ Label("Объём / количество",13)
+ HorizontalDivider()
+ sizes.forEachIndexed{i,item->
+ Row(Modifier.fillMaxWidth().heightIn(min=66.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+ BottleArt(i,Modifier.width(32.dp).height(58.dp))
+ Label(item,15,true,modifier=Modifier.weight(1f).padding(start=4.dp))
+ FilledTonalButton(onClick={set(i,((values[i].toIntOrNull()?:0)-1).coerceAtLeast(0).toString())},enabled=(values[i].toIntOrNull()?:0)>0,modifier=Modifier.size(44.dp),contentPadding=PaddingValues(0.dp)){Text("−")}
+ OutlinedTextField(values[i],{v->if(v.length<=6&&v.all{it.isDigit()})set(i,v)},modifier=Modifier.width(72.dp).padding(horizontal=3.dp),singleLine=true,textStyle=MaterialTheme.typography.bodyMedium.copy(textAlign=androidx.compose.ui.text.style.TextAlign.Center),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=values[i].toIntOrNull()?.let{it in 0..100000}!=true)
+ FilledTonalButton(onClick={set(i,((values[i].toIntOrNull()?:0)+1).coerceAtMost(100000).toString())},modifier=Modifier.size(44.dp),contentPadding=PaddingValues(0.dp)){Text("+")}
+ }
+ if(i<sizes.lastIndex)HorizontalDivider()
+ }
+ Button(onClick={ledger.changeBatch("ПЭТ-бутылки",sizes.mapIndexed{i,item->item to (values[i].toInt().toDouble()-ledger.total("ПЭТ-бутылки",item))}.toMap());saved=true},enabled=valid,modifier=Modifier.fillMaxWidth().height(48.dp)){Text("Сохранить всю таблицу")}
+ Label(if(saved)"Количество сохранено" else "Сохранено: "+fmt(ledger.total("ПЭТ-бутылки"))+" шт.",14,color=Forest)
  }
  }
- }
- Button(onClick={sizes.forEachIndexed{i,item->ledger.change("ПЭТ-бутылки",item,values[i].toInt().toDouble()-ledger.total("ПЭТ-бутылки",item))}},enabled=valid,modifier=Modifier.fillMaxWidth().height(48.dp)){Text("Сохранить количество")}
- Label("Уже сохранено: "+fmt(ledger.total("ПЭТ-бутылки"))+" шт.",14)
 }
 @Composable private fun BottleArt(index:Int,modifier:Modifier){
  Canvas(modifier){
@@ -133,13 +144,13 @@ private fun SourceLink(url: String, label: String) {
 private fun MapLink(query: String, label: String = "Открыть карту") =
     SourceLink("https://yandex.ru/maps/?text=" + Uri.encode(query), label)
 @Composable internal fun DetailPanel(detail:String,ledger:Ledger,close:()->Unit,open:(String)->Unit){
- Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+ Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
  Label(detail,28,true)
  val fact=facts.find{it.second==detail}
  when{
  fact!=null->{Label(fact.third,16);if(fact.first=="pm" && fact.second.contains("PM2.5")) { Label("PM2.5 — частицы диаметром до 2,5 мкм. Они образуются, в частности, при сжигании топлива и могут влиять на дыхательную и сердечно-сосудистую системы.",15);ReferenceArt("pm",Modifier.fillMaxWidth().aspectRatio(1.64f),"Иллюстрация мелких частиц") } else Illustration(fact.first,Modifier.fillMaxWidth().height(160.dp));Action("Следующий факт",Modifier.height(48.dp),{open(facts[(facts.indexOf(fact)+1)%facts.size].second)})}
  detail in materials->{
- if(detail=="Крышки") Illustration("caps",Modifier.fillMaxWidth().height(180.dp))
+ if(detail=="Крышки") Box(Modifier.fillMaxWidth(),contentAlignment=androidx.compose.ui.Alignment.Center){Illustration("jar",Modifier.size(210.dp))}
  else if(detail!="ПЭТ-бутылки") MaterialArt(detail,Modifier.fillMaxWidth().height(165.dp))
  Label("Укажите количество сданного вторсырья",15)
  if(detail=="Бумага"){
