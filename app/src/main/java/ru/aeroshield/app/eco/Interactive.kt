@@ -78,6 +78,40 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
  Action("Сохранить количество",Modifier.height(42.dp),{amount?.takeIf{it>0}?.let{ledger.change(category,item,it);input="0"}})
 }
 
+@Composable private fun BottleTable(ledger:Ledger){
+ val sizes=materials.getValue("ПЭТ-бутылки")
+ val values=remember(ledger){mutableStateListOf<String>().apply{addAll(sizes.map{ledger.total("ПЭТ-бутылки",it).toInt().toString()})}}
+ val valid=values.all{it.toIntOrNull()?.let{n->n in 0..100000}==true}
+ Label("Всего бутылок: "+values.sumOf{it.toIntOrNull()?:0},24,true)
+ Label("Объём · количество (шт.)",14)
+ sizes.forEachIndexed{i,item->
+ Panel {
+ Row(Modifier.fillMaxWidth().padding(6.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+ BottleArt(i,Modifier.width(38.dp).height(64.dp))
+ Label(item,16,true,modifier=Modifier.weight(1f).padding(start=4.dp))
+ TextButton(onClick={values[i]=((values[i].toIntOrNull()?:0)-1).coerceAtLeast(0).toString()}){Text("−")}
+ OutlinedTextField(values[i],{v->if(v.length<=6&&v.all{it.isDigit()})values[i]=v},modifier=Modifier.width(76.dp),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=values[i].toIntOrNull()?.let{it in 0..100000}!=true)
+ TextButton(onClick={values[i]=((values[i].toIntOrNull()?:0)+1).coerceAtMost(100000).toString()}){Text("+")}
+ }
+ }
+ }
+ Button(onClick={sizes.forEachIndexed{i,item->ledger.change("ПЭТ-бутылки",item,values[i].toInt().toDouble()-ledger.total("ПЭТ-бутылки",item))}},enabled=valid,modifier=Modifier.fillMaxWidth().height(48.dp)){Text("Сохранить количество")}
+ Label("Уже сохранено: "+fmt(ledger.total("ПЭТ-бутылки"))+" шт.",14)
+}
+@Composable private fun BottleArt(index:Int,modifier:Modifier){
+ Canvas(modifier){
+ val w=size.width;val h=size.height
+ val bw=w*(0.43f+index*0.085f);val bh=h*(0.50f+index*0.075f)
+ val x=(w-bw)/2;val y=h-bh
+ val green=androidx.compose.ui.graphics.Color(0xFF56866D)
+ val glass=androidx.compose.ui.graphics.Color(0xFFB9DCD1)
+ val p=androidx.compose.ui.graphics.Path().apply{moveTo(w*.39f,y);lineTo(w*.61f,y);lineTo(w*.61f,y+bh*.15f);quadraticBezierTo(x+bw,y+bh*.22f,x+bw,y+bh*.36f);lineTo(x+bw,h*.94f);quadraticBezierTo(x+bw,h,x+bw*.8f,h);lineTo(x+bw*.2f,h);quadraticBezierTo(x,h,x,h*.94f);lineTo(x,y+bh*.36f);quadraticBezierTo(x,y+bh*.22f,w*.39f,y+bh*.15f);close()}
+ drawPath(p,glass);drawPath(p,green,style=androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+ drawRoundRect(green,androidx.compose.ui.geometry.Offset(w*.35f,y),androidx.compose.ui.geometry.Size(w*.30f,bh*.10f),androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+ repeat(3){j->drawLine(green.copy(alpha=.45f),androidx.compose.ui.geometry.Offset(x+bw*.12f,y+bh*(.48f+j*.13f)),androidx.compose.ui.geometry.Offset(x+bw*.88f,y+bh*(.48f+j*.13f)),1.dp.toPx())}
+ }
+}
+
 @Composable private fun Statistics(ledger:Ledger){
  var days by rememberSaveable{mutableIntStateOf(0)}
  Row{listOf(7,30,365,0).forEach{d->TextButton(onClick={days=d}){Text(if(d==0)"Всё" else d.toString()+"д")}}}
@@ -114,7 +148,7 @@ private fun MapLink(query: String, label: String = "Открыть карту") 
  Counter(ledger,detail,unit)
  Label("Экологический эффект · расчёт по массе бумаги",16,true)
  Label("Сохранение деревьев: нет подтверждённого коэффициента",14)
- }else materials.getValue(detail).forEach{Counter(ledger,detail,it)}
+ }else if(detail=="ПЭТ-бутылки") BottleTable(ledger) else materials.getValue(detail).forEach{Counter(ledger,detail,it)}
  Label("Личный учёт, не подтверждение переработки.",12)
  }
  detail=="Статистика"->Statistics(ledger)
