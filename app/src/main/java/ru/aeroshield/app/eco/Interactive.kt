@@ -87,6 +87,11 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
  }
  }
  Action("Сохранить количество",Modifier.height(42.dp),{amount?.takeIf{it>0}?.let{ledger.change(category,item,it);input="0"}})
+ if(category=="Бумага"){
+ val savedKg=ledger.total("Бумага","кг")+ledger.total("Бумага","листы A4")*0.0049896
+ val pendingKg=(amount?:0.0)*(if(item=="кг")1.0 else 0.0049896)
+ PaperImpact(savedKg,pendingKg)
+ }
 }
 
 @Composable private fun BottleTable(ledger:Ledger){
@@ -148,6 +153,28 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
  }
 }
 
+private const val TREES_PER_KG=17.0/907.18474
+@Composable private fun PaperImpact(kg:Double,pendingKg:Double=0.0){
+ val equivalent=kg.coerceAtLeast(0.0)*TREES_PER_KG
+ Panel(color=Mint){
+ Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+ Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+ Glyph("leaf",Modifier.size(42.dp),Forest)
+ Column(Modifier.weight(1f).padding(start=12.dp)){
+ Label("Экологический эффект",20,true)
+ Label("≈ "+fmt(equivalent)+" дерева",30,true,Forest)
+ Label("Древесный эквивалент сданной бумаги",15)
+ }
+ }
+ Label("Всего макулатуры: "+fmt(kg)+" кг",17,true)
+ LinearProgressIndicator(progress={ (equivalent%1.0).toFloat() },modifier=Modifier.fillMaxWidth(),color=Forest,trackColor=Paper)
+ Label("До следующего целого дерева: "+fmt((kotlin.math.floor(equivalent)+1-equivalent)/TREES_PER_KG)+" кг",15)
+ if(pendingKg>0)Label("После сохранения: ≈ "+fmt((kg+pendingKg)*TREES_PER_KG)+" дерева",18,true,Forest)
+ Label("Оценка: 17 деревьев на американскую тонну бумаги (907,18 кг); лист A4 80 г/м² — 4,99 г. Реальный эффект зависит от сорта бумаги и переработки.",13)
+ SourceLink("https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=30006ADQ.TXT","Методика · US EPA")
+ }
+ }
+}
 @Composable private fun Statistics(ledger:Ledger){
  var days by rememberSaveable{mutableIntStateOf(0)}
  Row{listOf(7,30,365,0).forEach{d->TextButton(onClick={days=d}){Text(if(d==0)"Всё" else d.toString()+"д")}}}
@@ -155,7 +182,7 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
  materials.forEach{(category,items)->Label(category,17,true);items.forEach{item->Label(item+": "+fmt(rows.filter{it.category==category&&it.item==item}.sumOf{it.delta}),14)}}
  val paper=rows.filter{it.category=="Бумага"}.sumOf{if(it.item=="кг")it.delta else it.delta*0.0049896}
  Label("Макулатура: ≈ "+fmt(paper)+" кг (A4, 80 г/м²)",14)
- Label("Количество сохранённых деревьев зависит от переработчика; без его данных не рассчитывается.",13)
+ PaperImpact(paper)
 }
 @Composable
 private fun SourceLink(url: String, label: String) {
@@ -182,8 +209,7 @@ private fun MapLink(query: String, label: String = "Открыть карту") 
  var unit by rememberSaveable{mutableStateOf("кг")}
  Row{listOf("кг","листы A4").forEach{u->FilterChip(selected=unit==u,onClick={unit=u},label={Text(u)},modifier=Modifier.padding(end=8.dp))}}
  Counter(ledger,detail,unit)
- Label("Экологический эффект · расчёт по массе бумаги",16,true)
- Label("Сохранение деревьев: нет подтверждённого коэффициента",14)
+
  }else if(detail=="ПЭТ-бутылки") BottleTable(ledger) else materials.getValue(detail).forEach{Counter(ledger,detail,it)}
  Label("Личный учёт, не подтверждение переработки.",12)
  }
