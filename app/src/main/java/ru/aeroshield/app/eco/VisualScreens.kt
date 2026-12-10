@@ -15,11 +15,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 
 @Composable internal fun MaterialArt(name:String, modifier:Modifier){
  Canvas(modifier){
- scale(size.width/320f,size.height/170f,Offset.Zero){
+ val s=minOf(size.width/320f,size.height/170f)
+ translate((size.width-320f*s)/2f,(size.height-170f*s)/2f){
+ scale(s,s,Offset.Zero){
  drawOval(Color(0xFFE1E6C9),Offset(45f,115f),Size(230f,35f))
  if(name=="Бумага"){
  repeat(9){i->drawRoundRect(Color(0xFFD8CBB0),Offset(62f+i*2,55f+i*6),Size(190f,52f),CornerRadius(3f));drawRoundRect(Color(0xFFFFF8E8),Offset(65f+i*2,52f+i*6),Size(185f,49f),CornerRadius(3f))}
@@ -36,6 +39,8 @@ import androidx.compose.ui.unit.dp
  }
  }
  }
+}
+
 }
 
 private val warningTitles=listOf("Опасность БПЛА","Аварийный выброс","Учебная тревога")
