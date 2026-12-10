@@ -219,22 +219,70 @@ private fun MapLink(query: String, label: String = "Открыть карту") 
 @Composable internal fun ApartmentList(house:Int){
  var tick by remember{mutableIntStateOf(0)}
  LaunchedEffect(house){while(true){delay(3000);tick++}}
- Label("Дом "+house+" · 12 условных квартир",18,true)
- Label("Синтетические показания, не реальные датчики",12)
- var apartment by rememberSaveable(house) { mutableIntStateOf(1) }
- Row(Modifier.horizontalScroll(rememberScrollState())) {
-     (1..12).forEach { number ->
-         FilterChip(selected = number == apartment, onClick = { apartment = number },
-             label = { Text(number.toString()) }, modifier = Modifier.padding(end = 4.dp))
-     }
+ Label("Дом "+house+" · 12 условных квартир",20,true)
+ Label("Выберите квартиру для просмотра плана и расположения датчиков.",16)
+ var apartment by rememberSaveable(house){mutableIntStateOf(1)}
+ BoxWithConstraints(Modifier.fillMaxWidth()){
+ val cols=if(maxWidth>=540.dp)6 else 4
+ Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+ (1..12).chunked(cols).forEach{group->
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+ group.forEach{n->FilterChip(selected=n==apartment,onClick={apartment=n},label={Text("Кв. "+n)},modifier=Modifier.weight(1f),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Mint))}
  }
- val r = Random(house * 7919 + apartment * 101 + tick)
+ }
+ }
+ }
+ val mirrored=remember(house,apartment){Random(house*7919+apartment).nextBoolean()}
+ val rooms=remember(house,apartment){if(mirrored)listOf("Спальня","Гостиная")else listOf("Гостиная","Спальня")}
+ var selected by remember(house,apartment){mutableStateOf("Балкон")}
+ val r=Random(house*7919+apartment*101+tick)
+ val co=List(3){fmt(r.nextDouble(.2,1.6))}
+ val so=List(3){fmt(r.nextDouble(.002,.02))}
+ val pm25=fmt(r.nextDouble(5.0,20.0))
+ val pm10=fmt(r.nextDouble(20.0,40.0))
+ Label("План квартиры "+apartment,24,true)
+ Label("Условная планировка · нажмите на комнату",14)
  Panel {
-     Column(Modifier.padding(12.dp)) {
-         Label("Квартира " + apartment, 17, true)
-         Label("CO: " + fmt(r.nextDouble(0.2, 1.6)) + " ppm", 14)
-         Label("PM2.5: " + fmt(r.nextDouble(5.0, 20.0)) + " мкг/м³", 14)
-         Label("PM10: " + fmt(r.nextDouble(20.0, 40.0)) + " мкг/м³ · " + r.nextInt(20, 25) + " °C", 14)
-     }
+ Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+ Row(Modifier.fillMaxWidth().height(100.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+ RoomTile("Балкон","PM2.5 / PM10",selected,Modifier.weight(2f)){selected=it}
+ RoomTile("Кухня","CO · SO₂",selected,Modifier.weight(1f)){selected=it}
+ }
+ Row(Modifier.fillMaxWidth().height(142.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+ RoomTile(rooms[0],"CO · SO₂",selected,Modifier.weight(1f)){selected=it}
+ RoomTile(rooms[1],"CO · SO₂",selected,Modifier.weight(1f)){selected=it}
+ }
+ Row(Modifier.fillMaxWidth().height(90.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+ RoomTile("Коридор","Вход",selected,Modifier.weight(2f)){selected=it}
+ RoomTile("Санузел","Без датчика",selected,Modifier.weight(1f)){selected=it}
+ }
+ }
+ }
+ Panel(color=Mint){
+ Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+ Label(selected,22,true)
+ if(selected=="Балкон"){
+ Label("Основной наружный датчик частиц",18,true)
+ Label("PM2.5: "+pm25+" мкг/м³",20,true)
+ Label("PM10: "+pm10+" мкг/м³",20,true)
+ Label("Измеряет содержание взвешенных частиц в наружном воздухе.",16)
+ }else if(selected in listOf("Кухня","Спальня","Гостиная")){
+ val i=listOf("Кухня","Спальня","Гостиная").indexOf(selected)
+ Label("Газоанализатор · CO: "+co[i]+" ppm",18,true)
+ Label("SO₂: "+so[i]+" мг/м³",18,true)
+ Label("Контроль газовых примесей в воздухе помещения.",16)
+ }else Label("В этой комнате датчик в учебной схеме не установлен.",16)
+ }
+ }
+ Label("Как устроен контроль воздуха",22,true)
+ Label("Газоанализаторы расположены в кухне и жилых комнатах. Основной датчик частиц PM2.5 и PM10 показан на балконе для наблюдения за наружным воздухом. Данные разных зон позволяют сравнивать условия внутри и снаружи квартиры.",17)
+ Label("Учебный режим: планировка и показания сгенерированы программно. Не являются реальными измерениями или проектом монтажа.",14)
+}
+@Composable private fun RoomTile(name:String,sensor:String,selected:String,modifier:Modifier,onSelect:(String)->Unit){
+ val active=name==selected
+ val tint=if(active)Mint else androidx.compose.ui.graphics.Color(0xFFFFF9EC)
+ Column(modifier.fillMaxHeight().background(tint,androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).border(if(active)2.dp else 1.dp,Forest,androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).clickable{onSelect(name)}.padding(9.dp),verticalArrangement=Arrangement.Center){
+ Label(name,17,true)
+ if(sensor.contains("CO")||sensor.contains("PM"))Label("● "+sensor,14,true,Forest) else Label(sensor,13)
  }
 }
