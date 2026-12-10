@@ -133,7 +133,9 @@ internal fun Sparkline(index: Int, modifier: Modifier) {
 internal fun Illustration(name: String, modifier: Modifier) {
     if (name in listOf("window", "lake")) { ReferenceArt(name, modifier); return }
     Canvas(modifier) {
-        scale(size.width / 100f, size.height / 100f, Offset.Zero) {
+        val factor = minOf(size.width, size.height) / 100f
+        translate((size.width - 100f * factor) / 2f, (size.height - 100f * factor) / 2f) {
+        scale(factor, factor, Offset.Zero) {
             when (name) {
                 "ring" -> {
                     val stroke = Stroke(8.7f)
@@ -161,6 +163,7 @@ internal fun Illustration(name: String, modifier: Modifier) {
                 "lake" -> lake()
                 "district" -> district()
             }
+        }
         }
     }
 }
@@ -240,7 +243,10 @@ private fun DrawScope.jar() {
     pieces.forEachIndexed { index, (x,y,a) ->
         rotate(a, Offset(x+9f,y+4f)) { cap(x,y,19f,11f,colors[index%colors.size]) }
     }
-    line(Color.White.copy(alpha=.62f), "M 28,66 V 41 Q 29,35 36,31 M 73,33 Q 79,37 80,44",1.1f)
+    drawPath(glass, Brush.horizontalGradient(listOf(Color.White.copy(alpha=.38f), Color.Transparent, Color.White.copy(alpha=.24f)),23f,85f))
+    line(Color.White.copy(alpha=.82f), "M 28,66 V 41 Q 29,35 36,31 M 73,33 Q 79,37 80,44 M 29,79 Q 52,85 77,79",1.3f)
+    rect(Color(0xFFF9F7DE).copy(alpha=.93f), 38f, 48f, 33f, 22f, 3f)
+    line(Forest,"M 49,56 L 53,50 H 57 L 61,56 M 57,55 L 61,57 62,52 M 62,59 L 65,64 H 57 M 59,61 L 56,64 59,67 M 53,64 H 45 L 48,58 M 46,59 L 49,57 51,61",1.4f)
 }
 
 private fun DrawScope.tree(x: Float, base: Float, w: Float, h: Float, light: Color, dark: Color, pine: Boolean) {
