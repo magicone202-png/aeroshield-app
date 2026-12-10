@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
@@ -242,22 +243,7 @@ private fun MapLink(query: String, label: String = "Открыть карту") 
  val pm10=fmt(r.nextDouble(20.0,40.0))
  Label("План квартиры "+apartment,24,true)
  Label("Условная планировка · нажмите на комнату",14)
- Panel {
- Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
- Row(Modifier.fillMaxWidth().height(100.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
- RoomTile("Балкон","PM2.5 / PM10",selected,Modifier.weight(2f)){selected=it}
- RoomTile("Кухня","CO · SO₂",selected,Modifier.weight(1f)){selected=it}
- }
- Row(Modifier.fillMaxWidth().height(142.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
- RoomTile(rooms[0],"CO · SO₂",selected,Modifier.weight(1f)){selected=it}
- RoomTile(rooms[1],"CO · SO₂",selected,Modifier.weight(1f)){selected=it}
- }
- Row(Modifier.fillMaxWidth().height(90.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
- RoomTile("Коридор","Вход",selected,Modifier.weight(2f)){selected=it}
- RoomTile("Санузел","Без датчика",selected,Modifier.weight(1f)){selected=it}
- }
- }
- }
+ ApartmentBlueprint(rooms,selected){selected=it}
  Panel(color=Mint){
  Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
  Label(selected,22,true)
@@ -278,11 +264,47 @@ private fun MapLink(query: String, label: String = "Открыть карту") 
  Label("Газоанализаторы расположены в кухне и жилых комнатах. Основной датчик частиц PM2.5 и PM10 показан на балконе для наблюдения за наружным воздухом. Данные разных зон позволяют сравнивать условия внутри и снаружи квартиры.",17)
  Label("Учебный режим: планировка и показания сгенерированы программно. Не являются реальными измерениями или проектом монтажа.",14)
 }
-@Composable private fun RoomTile(name:String,sensor:String,selected:String,modifier:Modifier,onSelect:(String)->Unit){
- val active=name==selected
- val tint=if(active)Mint else androidx.compose.ui.graphics.Color(0xFFFFF9EC)
- Column(modifier.fillMaxHeight().background(tint,androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).border(if(active)2.dp else 1.dp,Forest,androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).clickable{onSelect(name)}.padding(9.dp),verticalArrangement=Arrangement.Center){
- Label(name,17,true)
- if(sensor.contains("CO")||sensor.contains("PM"))Label("● "+sensor,14,true,Forest) else Label(sensor,13)
+private data class PlanRoom(val name:String,val sensor:String,val x:Float,val y:Float,val w:Float,val h:Float)
+@Composable private fun ApartmentBlueprint(rooms:List<String>,selected:String,onSelect:(String)->Unit){
+ val zones=listOf(
+ PlanRoom("Балкон","PM2.5 / PM10",.05f,.04f,.55f,.15f),
+ PlanRoom(rooms[0],"CO / SO₂",.05f,.19f,.55f,.40f),
+ PlanRoom("Кухня","CO / SO₂",.60f,.19f,.35f,.40f),
+ PlanRoom(rooms[1],"CO / SO₂",.05f,.59f,.39f,.36f),
+ PlanRoom("Коридор","Вход",.44f,.59f,.31f,.36f),
+ PlanRoom("Санузел","",.75f,.59f,.20f,.22f))
+ Panel {
+ BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1.05f).background(Paper)){
+ val pw=maxWidth;val ph=maxHeight
+ Canvas(Modifier.fillMaxSize()){
+ val wall=Forest
+ val floor=androidx.compose.ui.graphics.Color(0xFFFFFCF2)
+ fun pt(x:Float,y:Float)=androidx.compose.ui.geometry.Offset(size.width*x,size.height*y)
+ fun segment(x:Float,y:Float,x2:Float,y2:Float,width:Float=3f,color:androidx.compose.ui.graphics.Color=wall){drawLine(color,pt(x,y),pt(x2,y2),width.dp.toPx())}
+ val outline=androidx.compose.ui.graphics.Path().apply{moveTo(size.width*.05f,size.height*.04f);lineTo(size.width*.60f,size.height*.04f);lineTo(size.width*.60f,size.height*.19f);lineTo(size.width*.95f,size.height*.19f);lineTo(size.width*.95f,size.height*.81f);lineTo(size.width*.75f,size.height*.81f);lineTo(size.width*.75f,size.height*.95f);lineTo(size.width*.05f,size.height*.95f);close()}
+ drawPath(outline,floor)
+ zones.filter{it.name==selected}.forEach{z->drawRect(Mint,pt(z.x,z.y),androidx.compose.ui.geometry.Size(size.width*z.w,size.height*z.h))}
+ drawPath(outline,wall,style=androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx()))
+ segment(.05f,.19f,.25f,.19f);segment(.40f,.19f,.60f,.19f)
+ segment(.60f,.19f,.60f,.59f)
+ segment(.05f,.59f,.48f,.59f);segment(.57f,.59f,.64f,.59f);segment(.73f,.59f,.95f,.59f)
+ segment(.44f,.59f,.44f,.70f);segment(.44f,.81f,.44f,.95f)
+ segment(.75f,.59f,.75f,.64f);segment(.75f,.74f,.75f,.81f)
+ segment(.53f,.95f,.67f,.95f,5f,floor)
+ val window=androidx.compose.ui.graphics.Color(0xFF83B8C0)
+ segment(.12f,.04f,.53f,.04f,3f,window);segment(.05f,.30f,.05f,.48f,3f,window);segment(.95f,.30f,.95f,.46f,3f,window);segment(.12f,.95f,.34f,.95f,3f,window)
+ segment(.25f,.19f,.25f,.29f,1.5f);segment(.48f,.59f,.48f,.50f,1.5f);segment(.64f,.59f,.64f,.50f,1.5f);segment(.44f,.70f,.35f,.70f,1.5f);segment(.75f,.64f,.83f,.64f,1.5f)
  }
+ zones.forEach{z->
+ Box(Modifier.offset(pw*z.x,ph*z.y).size(pw*z.w,ph*z.h).clickable{onSelect(z.name)}.padding(4.dp),contentAlignment=androidx.compose.ui.Alignment.Center){
+ Column(horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally){
+ Text(z.name,fontSize=if(pw<400.dp)11.sp else 15.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,textAlign=androidx.compose.ui.text.style.TextAlign.Center,color=Ink)
+ if(z.sensor.contains("CO")||z.sensor.contains("PM"))Text("● "+z.sensor,fontSize=if(pw<400.dp)9.sp else 12.sp,color=Forest,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+ else if(z.sensor.isNotEmpty())Text(z.sensor,fontSize=11.sp,color=Ink)
+ }
+ }
+ }
+ }
+ }
+ Label("● Датчики   ·   Голубые линии — окна   ·   Проёмы — двери",13)
 }
