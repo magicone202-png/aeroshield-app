@@ -27,6 +27,14 @@ internal val facts = listOf(
  Triple("caps","Раздельный сбор бумаги","Не смешивайте чистую макулатуру с жирной упаковкой."),
  Triple("pm","Батарейки","Храните использованные элементы отдельно и сдавайте в специализированный пункт.")
 )
+internal fun factDetails(title:String):String = when(title){
+ "Что такое PM2.5?" -> "Размер этих частиц не превышает 2,5 мкм. Они могут образовываться при горении топлива и переноситься ветром. При повышенных концентрациях ориентируйтесь на измерения и официальные рекомендации."
+ "Как подготовить крышки к сдаче" -> "Отделите крышки от бутылок, удалите загрязнения и высушите. Уточните, какие виды полимеров принимает выбранный пункт."
+ "Озёра Мещёры" -> "Водоёмы поддерживают местное биоразнообразие. Не оставляйте отходы на берегах, не мойте транспорт у воды и не повреждайте прибрежную растительность."
+ "Экономия энергии" -> "Отключайте приборы, которыми не пользуетесь, выбирайте энергоэффективное освещение. Снижение потребления электричества помогает уменьшить потребность в выработке энергии."
+ "Раздельный сбор бумаги" -> "Сухую чистую бумагу собирайте отдельно от пищевых отходов. Переработка волокна позволяет частично заменить первичное сырьё."
+ else -> "Не разбирайте использованные элементы питания. Храните их отдельно от бытовых отходов и передавайте в специализированные пункты."
+}
 internal val lakeGroups = linkedMapOf(
  "Шатурская" to "Святое,Муромское,Белое,Чёрное (Торбеево),Чёрное",
  "Бордуковско-Власовская" to "Белое,Власовское,Лемешинское,Соколье,Чёрное,Ярмолы",
@@ -88,11 +96,23 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
  val valid=values.all{it.toIntOrNull()?.let{n->n in 0..100000}==true}
  val count=values.sumOf{it.toIntOrNull()?:0}
  val capacity=values.mapIndexed{i,v->(v.toIntOrNull()?:0)*listOf(.33,.5,1.0,1.5,2.0,5.0)[i]}.sum()
+ val weights=listOf(12,18,28,35,45,95)
+ val raw=values.mapIndexed{i,v->(v.toIntOrNull()?:0)*weights[i]}.sum()
+ val printable=raw*.90
+
  Panel {
  Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
  Label("Учёт ПЭТ-бутылок",22,true)
  Label("Всего: "+count+" шт. · объём "+fmt(capacity)+" л",16,true,Forest)
- Label("Объём / количество",13)
+ Panel(color=Mint){
+ Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+ Label("Пластик для 3D-печати",20,true)
+ Label("≈ "+fmt(printable/1000)+" кг · "+fmt(printable)+" г",26,true,Forest)
+ Label("Масса ПЭТ-сырья: ≈ "+raw+" г",17)
+ Label("Расчётная модель: 12 / 18 / 28 / 35 / 45 / 95 г на бутылку, выход 90%. Это условные коэффициенты, не результаты взвешивания.",13)
+ }
+ }
+ Label("Объём / количество",16)
  HorizontalDivider()
  sizes.forEachIndexed{i,item->
  Row(Modifier.fillMaxWidth().heightIn(min=66.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
@@ -106,6 +126,10 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
  }
  Button(onClick={ledger.changeBatch("ПЭТ-бутылки",sizes.mapIndexed{i,item->item to (values[i].toInt().toDouble()-ledger.total("ПЭТ-бутылки",item))}.toMap());saved=true},enabled=valid,modifier=Modifier.fillMaxWidth().height(48.dp)){Text("Сохранить всю таблицу")}
  Label(if(saved)"Количество сохранено" else "Сохранено: "+fmt(ledger.total("ПЭТ-бутылки"))+" шт.",14,color=Forest)
+ Label("Как бутылки превращаются в филамент",20,true)
+ Label("ПЭТ сортируют, очищают, отделяют крышки и этикетки, измельчают и сушат. Подготовленный полимер перерабатывают экструзией в нить для совместимых 3D-принтеров. Контроль влажности, диаметра и свойств материала необходим для стабильной печати.",16)
+ SourceLink("https://pmc.ncbi.nlm.nih.gov/articles/PMC9783658/","Научное исследование · Polymers, 2022")
+ Label("Фактический выход зависит от массы тары и технологии. Расчёт не подтверждает, что материал уже произведён.",13)
  }
  }
 }
@@ -148,7 +172,7 @@ private fun MapLink(query: String, label: String = "Открыть карту") 
  Label(detail,28,true)
  val fact=facts.find{it.second==detail}
  when{
- fact!=null->{Label(fact.third,16);if(fact.first=="pm" && fact.second.contains("PM2.5")) { Label("PM2.5 — частицы диаметром до 2,5 мкм. Они образуются, в частности, при сжигании топлива и могут влиять на дыхательную и сердечно-сосудистую системы.",15);ReferenceArt("pm",Modifier.fillMaxWidth().aspectRatio(1.64f),"Иллюстрация мелких частиц") } else Illustration(fact.first,Modifier.fillMaxWidth().height(160.dp));Action("Следующий факт",Modifier.height(48.dp),{open(facts[(facts.indexOf(fact)+1)%facts.size].second)})}
+ fact!=null->{Label(fact.third,18);Label(factDetails(fact.second),17);if(fact.first=="pm" && fact.second.contains("PM2.5")) { Label("PM2.5 — частицы диаметром до 2,5 мкм. Они образуются, в частности, при сжигании топлива и могут влиять на дыхательную и сердечно-сосудистую системы.",15);ReferenceArt("pm",Modifier.fillMaxWidth().aspectRatio(1.64f),"Иллюстрация мелких частиц") } else Illustration(fact.first,Modifier.fillMaxWidth().height(160.dp));Action("Следующий факт",Modifier.height(48.dp),{open(facts[(facts.indexOf(fact)+1)%facts.size].second)})}
  detail in materials->{
  if(detail=="Крышки") Box(Modifier.fillMaxWidth(),contentAlignment=androidx.compose.ui.Alignment.Center){Illustration("jar",Modifier.size(210.dp))}
  else if(detail!="ПЭТ-бутылки") MaterialArt(detail,Modifier.fillMaxWidth().height(165.dp))
@@ -166,7 +190,21 @@ private fun MapLink(query: String, label: String = "Открыть карту") 
  detail=="История сдачи"->{if(ledger.entries.isEmpty())Label("Записей пока нет",14);ledger.entries.asReversed().forEach{e->Label(DateFormat.getDateTimeInstance().format(Date(e.at))+": "+e.category+" · "+e.item+" · "+fmt(e.delta),13)}}
  detail=="Карта водоёмов"->{ReferenceArt("lake-map",Modifier.fillMaxWidth().aspectRatio(1.32f),"Условная карта водоёмов");Label("Иллюстративная схема · не для навигации",12);MapLink("Озёра Шатурского округа");LakeCatalog(open)}
  detail=="Пункты приёма"->{Illustration("district",Modifier.fillMaxWidth().height(240.dp));Label("Условная схема · адреса уточняйте",12);MapLink("Шатура пункты приема вторсырья","Поиск точек на карте");listOf("Крышки","ПЭТ-бутылки","Макулатура","Батарейки").forEach{MapLink("Шатура прием "+it,"Найти: "+it)};Label("Мегабак, Рошаль, ул. Железнодорожная, рядом с № 8. Адрес опубликован в 2024 г.; виды отходов и график уточняйте.",13);MapLink("Рошаль Железнодорожная 8 Мегабак");SourceLink("https://www.shatura.ru/article/sdaj-starye-shiny-na-megabak-291899","Информация администрации");Label("Для остальных результатов проверяйте адрес и виды сырья у пункта приёма.",13)}
- detail.startsWith("Озеро ")->{ReferenceArt("lake",Modifier.fillMaxWidth().aspectRatio(2.29f),"Иллюстрация водоёма, не фотография");Label("Температура и качество воды: нет актуальных измерений.",15);MapLink(detail.substringBefore(" ·")+" Шатурский округ "+detail.substringAfter(" ·"));SourceLink("https://www.shatura.ru/docs/doc/generalnyj-plan-gorodskogo-okruga-shatura-moskovskoj-oblasti-211217","Документ администрации · Генплан, том 2")}
+ detail.startsWith("Озеро ")->{
+ Panel { Column(Modifier.fillMaxWidth()){
+ ReferenceArt("lake",Modifier.fillMaxWidth().aspectRatio(2.29f),"Условная иллюстрация водоёма")
+ Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+ Label(detail.substringBefore(" ·"),26,true)
+ Label("Группа озёр: "+detail.substringAfter(" ·"),18,true)
+ Label("Водоём включён в каталог Шатурского округа. Озёра и прибрежные территории важны для местной экосистемы. Для оценки состояния воды необходимы реальные измерения температуры, прозрачности и химического состава.",17)
+ Label("Температура: нет замера",17)
+ Label("Качество воды: нет актуальных измерений",17)
+ Label("Изображение условное, не фотография выбранного озера.",13)
+ MapLink(detail.substringBefore(" ·")+" Шатурский округ "+detail.substringAfter(" ·"))
+ SourceLink("https://www.shatura.ru/docs/doc/generalnyj-plan-gorodskogo-okruga-shatura-moskovskoj-oblasti-211217","Документ администрации · Генплан, том 2")
+ }
+ } }
+ }
  detail.startsWith("Дом ")->ApartmentList(detail.removePrefix("Дом ").toIntOrNull()?:4)
  detail=="Риск НМУ"->Label("Демо-пример слабого ветра. Реальный статус уточняйте по официальным сообщениям.",14)
  else->Label("Сообщения в демонстрации не передаются экстренным службам.",14)
