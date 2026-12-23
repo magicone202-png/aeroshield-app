@@ -46,7 +46,7 @@ private val labels = listOf("Дом", "Советник", "Погода", "Эк�
 private val icons = listOf("home", "leaf", "cloud", "sprout", "shield")
 
 @Composable
-internal fun ApprovedDesign(openControls: () -> Unit) {
+internal fun ApprovedDesign(openControls: () -> Unit, openStations: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var live by rememberSaveable { mutableStateOf(false) }
     var map by rememberSaveable { mutableStateOf(false) }
@@ -78,7 +78,7 @@ internal fun ApprovedDesign(openControls: () -> Unit) {
                                 map -> MapPage(house, { house = it }) { detail = it }
                                 tab == 0 && live -> LiveReadings(openControls)
                                 tab == 0 -> Home()
-                                tab == 1 -> Advisor(factIndex, { factIndex = (factIndex + 1) % facts.size }) { detail = it }
+                                tab == 1 -> Advisor(factIndex, { factIndex = (factIndex + 1) % facts.size }, openStations) { detail = it }
                                 tab == 2 -> Weather { detail = it }
                                 tab == 3 -> Contribution(ledger.total("Крышки").toInt(), { detail = "Крышки" }) { detail = it }
                                 else -> Safety(read, { read = true }, { map = true }, message,
@@ -245,7 +245,9 @@ private fun Inline(icon: String, text: String, size: Int = 14, color: Color = In
 }
 
 @Composable
-private fun Advisor(index: Int, refresh: () -> Unit, onDetail: (String) -> Unit) = Page("Советник", true) {
+private fun Advisor(index: Int, refresh: () -> Unit, openStations: () -> Unit, onDetail: (String) -> Unit) = Page("Советник", true) {
+    Action("Экомониторинг станций", Modifier.height(48.dp), openStations)
+    Spacer(Modifier.height(12.dp))
     var windFromStation by rememberSaveable { mutableStateOf(false) }
     var weakWind by rememberSaveable { mutableStateOf(false) }
     Panel {

@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Экомониторинг станций · АэроЩит‑ГО</title>
+    <!-- Font Awesome -->
+
+    <!-- Leaflet для карты -->
+
+
+    <!-- Chart.js для графиков -->
+
+    <!-- Шрифты -->
+
+    <style>
+        /* ===== ГЛОБАЛЬНЫЕ СТИЛИ ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0b1727;
+            color: #e7f0ff;
+            min-height: 100vh;
+            line-height: 1.5;
+            overflow-x: hidden;
+        }
+
+        /* ===== ШАПКА ===== */
+        .demo-notice, .inline-demo { color:#ffe3a2; background:#25394f; border-left:3px solid #efb160; padding:14px; line-height:1.45; }
+        .demo-notice { margin:16px auto; width: min(94%, 1720px); }
+        .inline-demo { margin-bottom:16px; }
+        .station-search { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:24px 0; }
+        .station-search input { font:inherit; border:1px solid #42678e; border-radius:12px; padding:10px 12px; width:min(100%, 440px); background:#102a40; color:white; }
+        .modal-body { display:block !important; }
+        .close-modal { width:auto !important; padding: 8px 12px; font-size:.95rem !important; }
+        @media (max-width: 600px) {
+            .header { position:relative !important; }
+            .stations-grid, .eco-widget, .info-grid { grid-template-columns: minmax(0, 1fr) !important; }
+            .charts-container, .modal-info { padding:14px !important; }
+            .emissions-table { display:block; overflow-x:auto; }
+        }
+        .header {
+            background: rgba(11, 26, 42, 0.98);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid #253f59;
+            padding: 20px 50px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .header-content {
+            max-width: 1800px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .logo h1 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff, #8fcbff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo span {
+            font-size: 1rem;
+            color: #8fb4dd;
+            display: block;
+            margin-top: 6px;
+            letter-spacing: 0.5px;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: 1px solid #2d5885;
+            color: #b8d4ff;
+            padding: 14px 30px;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-btn:hover {
+            background: #1d3d60;
+            color: white;
+            border-color: #4d94e6;
+            transform: translateY(-2px);
+        }
+
+        .nav-btn.active {
+            background: #2d6aad;
+            color: white;
+            border-color: #7ab3ff;
+            box-shadow: 0 5px 15px rgba(45,106,173,0.4);
+        }
+
+        /* Таймер последнего обновления */
+        .update-timer {
+            background: #0f2a40;
+            border: 1px solid #2d5885;
+            border-radius: 40px;
+            padding: 10px 20px;
+            font-size: 0.9rem;
+            color: #b8d4ff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            white-space: nowrap;
+        }
+
+        .update-timer i {
+            color: #4d94e6;
+        }
+
+        /* ===== ГЛАВНЫЙ ЭКРАН ===== */
+        .main-screen {
+            max-width: 1800px;
+            margin: 30px auto;
+            padding: 0 50px;
+        }
+
+        .power-widget {
+            background: linear-gradient(145deg, #1a3c5a, #0f2a40);
+            border-radius: 50px;
+            padding: 30px 40px;
+            margin-bottom: 40px;
+            border: 1px solid #3d6b9e;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 30px;
+        }
+
+        .power-info {
+            display: flex;
+            align-items: center;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        .power-icon {
+            width: 80px;
+            height: 80px;
+            background: #2d6aad;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            color: white;
+            box-shadow: 0 10px 20px rgba(45,106,173,0.4);
+        }
+
+        .power-stats {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .power-label {
+            font-size: 1.2rem;
+            color: #b8d4ff;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+
+        .power-value {
+            font-size: 3.5rem;
+            font-weight: 800;
+            color: white;
+            line-height: 1.2;
+        }
+
+        .power-unit {
+            font-size: 1.4rem;
+            color: #8fb4dd;
+            margin-left: 10px;
+        }
+
+        .power-trend {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: #0a1e32;
+            padding: 15px 25px;
+            border-radius: 40px;
+        }
+
+        .trend-badge {
+            background: #4caf50;
+            color: white;
+            padding: 8px 20px;
+            border-radius: 30px;
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .trend-text {
+            color: #b8d4ff;
+            font-size: 1rem;
+        }
+
+        .eco-widget {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 25px;
+            margin-bottom: 50px;
+        }
+
+        .eco-card {
+            background: #10283f;
+            border-radius: 32px;
+            padding: 25px;
+            border: 1px solid #2d5885;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .eco-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+
+        .eco-icon {
+            width: 50px;
+            height: 50px;
+            background: #1d486b;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: #8fcbff;
+        }
+
+        .eco-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: white;
+        }
+
+        .eco-value {
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 5px;
+        }
+
+        .eco-sub {
+            color: #8fb4dd;
+            font-size: 0.9rem;
+        }
+
+        .eco-progress {
+            margin-top: 15px;
+            height: 6px;
+            background: #1a3a58;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .eco-progress-fill {
+            height: 100%;
+            background: #4d94e6;
+            border-radius: 3px;
+        }
+
+        .stations-button {
+            display: flex;
+            justify-content: center;
+            margin: 40px 0 60px;
+        }
+
+        .big-button {
+            background: linear-gradient(145deg, #2d6aad, #1a4a7a);
+            border: 2px solid #7ab3ff;
+            color: white;
+            padding: 20px 60px;
+            border-radius: 80px;
+            font-size: 1.6rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            box-shadow: 0 20px 40px rgba(45,106,173,0.4);
+        }
+
+        .big-button:hover {
+            transform: scale(1.05);
+            background: linear-gradient(145deg, #3d7ac9, #2d5a9a);
+            border-color: #9ac7ff;
+            box-shadow: 0 25px 50px rgba(45,106,173,0.6);
+        }
+
+        /* ===== ВКЛАДКА СО СТАНЦИЯМИ ===== */
+        .stations-view {
+            display: none;
+            max-width: 1800px;
+            margin: 30px auto;
+            padding: 0 50px;
+        }
+        .stations-view.active { display: block; }
+
+        .stations-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 30px;
+            margin-top: 30px;
+        }
+
+        .station-card {
+            background: #10283f;
+            border-radius: 32px;
+            overflow: hidden;
+            border: 1px solid #2d5885;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+        }
+        .station-card:hover {
+            transform: translateY(-8px);
+            border-color: #4d94e6;
+            box-shadow: 0 20px 30px rgba(45,106,173,0.3);
+        }
+
+        .card-photo {
+            width: 100%;
+            height: 160px;
+            object-fit: cover;
+            border-bottom: 2px solid #2d6aad;
+        }
+        .card-content { padding: 20px; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .card-name { font-size: 1.3rem; font-weight: 700; color: white; }
+        .card-type { background: #1d486b; padding: 4px 12px; border-radius: 40px; font-size: 0.8rem; font-weight: 500; border: 1px solid #467eb3; }
+        .card-location { color: #b8d4ff; font-size: 0.9rem; margin-bottom: 15px; display: flex; align-items: center; gap: 6px; }
+        .card-metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            background: #0a1e32;
+            border-radius: 20px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .card-metric { text-align: center; }
+        .card-metric-label { font-size: 0.7rem; color: #9bbae0; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+        .card-metric-value { font-size: 1.1rem; font-weight: 700; color: white; }
+        .card-metric-pdv { font-size: 0.6rem; color: #8fb4dd; margin-top: 2px; }
+        .card-footer { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; }
+        .card-status { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+        .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+        .dot-green { background: #8bc34a; }
+        .dot-orange { background: #ffa270; }
+        .dot-red { background: #f05454; }
+        .dot-blue { background: #5a9fd4; }
+
+        /* ===== МОДАЛЬНОЕ ОКНО ===== */
+        .station-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        .station-modal.active { display: flex; }
+        .modal-content {
+            width: 95%;
+            height: 95%;
+            background: #10283f;
+            border-radius: 40px;
+            border: 2px solid #2d6aad;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .modal-header {
+            padding: 20px 30px;
+            background: #0f263b;
+            border-bottom: 1px solid #2d5885;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-header h2 { font-size: 2rem; font-weight: 700; color: white; }
+        .modal-header h2 span { font-size: 1.2rem; color: #8fb4dd; margin-left: 15px; font-weight: 400; }
+        .close-modal {
+            background: #2d6aad;
+            color: white;
+            border: none;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            font-size: 1.5rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid white;
+            transition: all 0.2s;
+        }
+        .close-modal:hover { background: #f05454; transform: scale(1.1); }
+        .modal-body { display: flex; flex: 1; overflow: hidden; }
+        .modal-map { flex: 1; height: 100%; position: relative; }
+        #stationMap { width: 100%; height: 100%; }
+        .leaflet-control-attribution { display: none !important; }
+        .modal-info {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+            background: #0f263b;
+            border-left: 1px solid #2d5885;
+        }
+        .modal-station-photo {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 24px;
+            margin-bottom: 25px;
+            border: 2px solid #2d6aad;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.5);
+        }
+        .info-section { margin-bottom: 30px; }
+        .info-title { font-size: 1.3rem; font-weight: 600; color: white; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; }
+        .info-title i { color: #4d94e6; }
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            background: #0a1e32;
+            border-radius: 24px;
+            padding: 20px;
+        }
+        .info-item { text-align: center; }
+        .info-item-label { font-size: 0.9rem; color: #9bbae0; margin-bottom: 5px; }
+        .info-item-value { font-size: 1.6rem; font-weight: 700; color: white; }
+        .emissions-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #0a1e32;
+            border-radius: 24px;
+            overflow: hidden;
+        }
+        .emissions-table th { background: #1d486b; padding: 15px; text-align: left; font-weight: 600; color: white; }
+        .emissions-table td { padding: 15px; border-bottom: 1px solid #1e3f60; }
+        .progress-bar { width: 150px; height: 10px; background: #1a3a58; border-radius: 5px; overflow: hidden; }
+        .progress-fill { height: 100%; border-radius: 5px; }
+        .fill-green { background: #8bc34a; }
+        .fill-orange { background: #ffa270; }
+        .fill-red { background: #f05454; }
+        .forecast-card {
+            background: #1a3c5a;
+            border-radius: 24px;
+            padding: 25px;
+            margin-top: 20px;
+        }
+        .forecast-items { display: flex; gap: 30px; justify-content: space-around; margin: 20px 0; }
+        .forecast-item { text-align: center; }
+        .forecast-number { font-size: 2rem; font-weight: 700; color: white; }
+        .recommendation {
+            background: #0f3452;
+            border-radius: 20px;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            border-left: 5px solid #4d94e6;
+            margin-top: 20px;
+        }
+
+        /* ===== ВКЛАДКА ГРАФИКОВ ===== */
+        .charts-view {
+            display: none;
+            max-width: 1800px;
+            margin: 30px auto;
+            padding: 0 50px;
+        }
+        .charts-view.active { display: block; }
+        .charts-container {
+            background: #10283f;
+            border-radius: 40px;
+            padding: 30px;
+            border: 1px solid #2d5885;
+            margin-bottom: 40px;
+        }
+        .chart-title { font-size: 1.8rem; font-weight: 600; margin-bottom: 25px; color: white; display: flex; align-items: center; gap: 15px; }
+        .chart-title i { color: #4d94e6; }
+        .chart-wrapper { position: relative; height: 400px; margin-bottom: 20px; }
+
+        /* ===== ВКЛАДКА О ПРОЕКТЕ ===== */
+        .about-view {
+            display: none;
+            max-width: 1800px;
+            margin: 30px auto;
+            padding: 0 50px;
+        }
+        .about-view.active { display: block; }
+        .about-content {
+            background: #10283f;
+            border-radius: 40px;
+            padding: 60px;
+            border: 1px solid #2a4b70;
+        }
+        .about-title { font-size: 3rem; font-weight: 700; margin-bottom: 40px; color: white; }
+        .about-text { font-size: 1.3rem; color: #b8d4ff; margin-bottom: 50px; line-height: 1.6; max-width: 1000px; }
+        .competition-badge {
+            background: linear-gradient(145deg, #1d4e7c, #0f3452);
+            border: 3px solid #4d94e6;
+            border-radius: 80px;
+            padding: 30px 50px;
+            display: inline-block;
+            margin: 40px 0;
+        }
+        .competition-badge h3 { font-size: 2.5rem; font-weight: 700; color: white; margin-bottom: 10px; }
+        .competition-badge p { font-size: 1.4rem; color: #b8d4ff; }
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 40px;
+            margin-top: 60px;
+        }
+        .feature-item {
+            background: #0f263b;
+            border-radius: 32px;
+            padding: 40px 30px;
+            text-align: center;
+        }
+        .feature-icon { font-size: 4rem; color: #4d94e6; margin-bottom: 25px; }
+        .feature-title { font-size: 1.6rem; font-weight: 700; margin-bottom: 15px; }
+        .feature-desc { color: #9bbae0; font-size: 1.1rem; line-height: 1.5; }
+
+        .footer {
+            max-width: 1800px;
+            margin: 50px auto 30px;
+            padding: 0 50px;
+            color: #8fb4dd;
+            font-size: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid #1e3f60;
+            padding-top: 25px;
+        }
+
+        @media (max-width: 1600px) {
+            .stations-grid { grid-template-columns: repeat(3, 1fr); }
+            .eco-widget { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 1200px) {
+            .stations-grid { grid-template-columns: repeat(2, 1fr); }
+            .features-grid { grid-template-columns: 1fr; }
+            .modal-body { flex-direction: column; }
+        }
+        @media (max-width: 768px) {
+            .stations-grid { grid-template-columns: 1fr; }
+            .eco-widget { grid-template-columns: 1fr; }
+            .header { padding: 15px 20px; }
+            .main-screen, .charts-view, .stations-view, .about-view { padding: 0 20px; }
+            .chart-wrapper { height: 300px; }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">
+                <h1>Экомониторинг</h1>
+                <span>справочник АэроЩит‑ГО</span>
+            </div>
+            <div class="nav-links">
+                <button class="nav-btn active" onclick="showTab('main', event)"><i class="fas fa-home"></i> Главная</button>
+                <button class="nav-btn" onclick="showTab('stations', event)"><i class="fas fa-industry"></i> Станции</button>
+                <button class="nav-btn" onclick="showTab('charts', event)"><i class="fas fa-chart-line"></i> Графики</button>
+                <button class="nav-btn" onclick="showTab('about', event)"><i class="fas fa-info-circle"></i> О проекте</button>
+                <button class="nav-btn" onclick="refreshData()"><i class="fas fa-sync-alt"></i> Обновить демоданные</button>
+                <div class="update-timer">
+                    <i class="fas fa-clock"></i>
+                    <span id="lastUpdateTime">--.--.---- --:--:--</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <aside class="demo-notice">Учебный режим. Показатели, графики и пороги смоделированы. Они не отображают фактические выбросы или соблюдение нормативов.</aside>
+    <!-- ГЛАВНЫЙ ЭКРАН -->
+    <div id="mainView" class="main-screen">
+        <div class="power-widget">
+            <div class="power-info">
+                <div class="power-icon"><i class="fas fa-bolt"></i></div>
+                <div class="power-stats">
+                    <div class="power-label">Выработка в учебном примере</div>
+                    <div class="power-value" id="totalPowerValue">1 847 320 <span class="power-unit">МВт·ч</span></div>
+                </div>
+            </div>
+            <div class="power-trend">
+                <span class="trend-badge" id="powerTrendBadge"><i class="fas fa-arrow-up"></i> +3.2%</span>
+                <span class="trend-text">к прошлому дню</span>
+            </div>
+        </div>
+
+        <div class="eco-widget">
+            <div class="eco-card">
+                <div class="eco-header"><div class="eco-icon"><i class="fas fa-smog"></i></div><div class="eco-title">Условные выбросы</div></div>
+                <div class="eco-value" id="totalEmissions">12 845 <span style="font-size:1rem;">т</span></div>
+                <div class="eco-sub">за условный месяц</div>
+                <div class="eco-progress"><div class="eco-progress-fill" id="emissionsProgressFill" style="width: 68%;"></div></div>
+                <div style="display: flex; justify-content: space-between; margin-top: 8px;">
+                    <span style="color:#8fb4dd;" id="emissionsPercent">68% от учебного порога</span>
+                    <span style="color:#8fb4dd;">учебный порог 18 900 т</span>
+                </div>
+            </div>
+            <div class="eco-card">
+                <div class="eco-header"><div class="eco-icon"><i class="fas fa-check-circle"></i></div><div class="eco-title">Ниже порога</div></div>
+                <div class="eco-value" id="stationsNormal">16</div>
+                <div class="eco-sub">из 24</div>
+                <div class="eco-progress"><div class="eco-progress-fill" id="stationsNormalFill" style="width: 67%; background: #8bc34a;"></div></div>
+            </div>
+            <div class="eco-card">
+                <div class="eco-header"><div class="eco-icon"><i class="fas fa-exclamation-triangle"></i></div><div class="eco-title">Около порога</div></div>
+                <div class="eco-value" id="stationsWarning">5</div>
+                <div class="eco-sub">требуют внимания</div>
+                <div class="eco-progress"><div class="eco-progress-fill" id="stationsWarningFill" style="width: 21%; background: #ffa270;"></div></div>
+            </div>
+            <div class="eco-card">
+                <div class="eco-header"><div class="eco-icon"><i class="fas fa-times-circle"></i></div><div class="eco-title">Выше порога</div></div>
+                <div class="eco-value" id="stationsOverlimit">3</div>
+                <div class="eco-sub">требуют вмешательства</div>
+                <div class="eco-progress"><div class="eco-progress-fill" id="stationsOverlimitFill" style="width: 12%; background: #f05454;"></div></div>
+            </div>
+        </div>
+
+        <div class="stations-button">
+            <div class="big-button" onclick="showTab('stations', event)">
+                <i class="fas fa-industry"></i> Перейти к списку станций <i class="fas fa-arrow-right"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- СТАНЦИИ -->
+    <div id="stationsView" class="stations-view">
+        <label class="station-search">Найти станцию <input type="search" id="stationQuery" placeholder="Например, Шатурская ГРЭС"></label>
+        <div class="stations-grid" id="stationsGrid"></div>
+    </div>
+
+    <!-- ГРАФИКИ -->
+    <div id="chartsView" class="charts-view">
+        <div class="charts-container">
+            <div class="chart-title"><i class="fas fa-chart-line"></i> Выработка электроэнергии (МВт·ч)</div>
+            <div class="chart-wrapper"><canvas id="powerChart"></canvas></div>
+        </div>
+        <div class="charts-container">
+            <div class="chart-title"><i class="fas fa-chart-bar"></i> Условные выбросы (т)</div>
+            <div class="chart-wrapper"><canvas id="emissionsChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- О ПРОЕКТЕ -->
+    <div id="aboutView" class="about-view">
+        <div class="about-content">
+            <h2 class="about-title">О проекте</h2>
+            <p class="about-text">«Экомониторинг станций» — авторский веб-раздел проекта «АэроЩит‑ГО». Он знакомит с тепловыми электростанциями России и на учебных примерах показывает, как читать графики и сопоставлять показатели выбросов с заданным порогом.</p>
+            <div class="features-grid">
+                <div class="feature-item"><div class="feature-title">24 станции</div><div class="feature-desc">Карточки ГРЭС и ТЭЦ, поиск по названию и региону</div></div>
+                <div class="feature-item"><div class="feature-title">Учебные графики</div><div class="feature-desc">Смоделированные примеры выработки и выбросов</div></div>
+            </div>
+            <p class="about-text">Автор — Валерия Скотникова, Шатурский энергетический техникум. Характеристики и ориентировочные координаты приведены по авторской подборке.</p>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО -->
+    <div id="stationModal" class="station-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalStationName">Карточка станции</h2>
+                <button class="close-modal" onclick="closeStationModal()">Закрыть</button>
+            </div>
+            <div class="modal-body">
+                
+                <div class="modal-info" id="modalStationInfo"></div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <div><i class="fas fa-flag"></i> Российская Федерация</div>
+        <div>Шатурский Энергетический Техникум · 2026</div>
+        <div>АэроЩит‑ГО · «Лестница наук»</div>
+    </footer>
+
+    <script>
+        // ===== ПОЛНЫЙ МАССИВ 24 СТАНЦИЙ =====
+        const stationsData = {
+            surgut2: { name: 'Сургутская ГРЭС-2', type: 'ГРЭС', location: 'г. Сургут, ХМАО', coords: [61.254, 73.396], power: '3240 МВт', fuel: 'Природный газ', units: 8, NOx: 148, SO2: 122, PM: 11.2, pdv: { NOx: 200, SO2: 180, PM: 25 }, trend: { NOx: -2, SO2: +1, PM: -5 }, forecast: { NOx: '140', SO2: '130', PM: '10.0' }, description: 'Крупнейшая тепловая электростанция России' },
+            reft: { name: 'Рефтинская ГРЭС', type: 'ГРЭС', location: 'п. Рефтинский, Свердловская обл.', coords: [57.083, 61.683], power: '3800 МВт', fuel: 'Бурый уголь', units: 10, NOx: 280, SO2: 315, PM: 48, pdv: { NOx: 300, SO2: 350, PM: 60 }, trend: { NOx: +3, SO2: +5, PM: +2 }, forecast: { NOx: '290', SO2: '330', PM: '50' }, description: 'Самая мощная угольная электростанция России' },
+            kostroma: { name: 'Костромская ГРЭС', type: 'ГРЭС', location: 'Волгореченск, Костромская обл.', coords: [57.466, 41.177], power: '3720 МВт', fuel: 'Природный газ', units: 12, NOx: 156, SO2: 98, PM: 8.5, pdv: { NOx: 210, SO2: 150, PM: 20 }, trend: { NOx: -1, SO2: -3, PM: -2 }, forecast: { NOx: '150', SO2: '95', PM: '7.9' }, description: 'Расположена на берегу Волги' },
+            perm: { name: 'Пермская ГРЭС', type: 'ГРЭС', location: 'г. Добрянка, Пермский край', coords: [58.600, 56.300], power: '3393 МВт', fuel: 'Природный газ', units: 7, NOx: 122, SO2: 60, PM: 5.1, pdv: { NOx: 180, SO2: 120, PM: 15 }, trend: { NOx: -2, SO2: 0, PM: -1 }, forecast: { NOx: '118', SO2: '58', PM: '4.8' }, description: 'Расположена на Камском водохранилище' },
+            ryazan: { name: 'Рязанская ГРЭС', type: 'ГРЭС', location: 'Новомичуринск, Рязанская обл.', coords: [54.033, 39.750], power: '3020 МВт', fuel: 'Уголь, газ', units: 6, NOx: 202, SO2: 278, PM: 34, pdv: { NOx: 250, SO2: 320, PM: 45 }, trend: { NOx: +1, SO2: +4, PM: +3 }, forecast: { NOx: '210', SO2: '295', PM: '37' }, description: 'Работает на буром угле и природном газе' },
+            kirishi: { name: 'Киришская ГРЭС', type: 'ГРЭС', location: 'г. Кириши, Ленинградская обл.', coords: [59.460, 32.020], power: '2595 МВт', fuel: 'Природный газ', units: 6, NOx: 135, SO2: 72, PM: 6.2, pdv: { NOx: 190, SO2: 140, PM: 18 }, trend: { NOx: -1, SO2: -2, PM: -3 }, forecast: { NOx: '130', SO2: '69', PM: '5.8' }, description: 'Крупнейшая электростанция Северо-Запада' },
+            konakovo: { name: 'Конаковская ГРЭС', type: 'ГРЭС', location: 'г. Конаково, Тверская обл.', coords: [56.716, 36.783], power: '2520 МВт', fuel: 'Природный газ', units: 8, NOx: 142, SO2: 80, PM: 7.0, pdv: { NOx: 200, SO2: 160, PM: 20 }, trend: { NOx: -3, SO2: +1, PM: 0 }, forecast: { NOx: '135', SO2: '83', PM: '7.2' }, description: 'Находится на Иваньковском водохранилище' },
+            irikla: { name: 'Ириклинская ГРЭС', type: 'ГРЭС', location: 'п. Энергетик, Оренбургская обл.', coords: [51.650, 58.600], power: '2460 МВт', fuel: 'Природный газ', units: 8, NOx: 128, SO2: 67, PM: 5.5, pdv: { NOx: 180, SO2: 140, PM: 18 }, trend: { NOx: -1, SO2: -2, PM: -1 }, forecast: { NOx: '124', SO2: '64', PM: '5.0' }, description: 'Основной источник энергии для Урала' },
+            stavropol: { name: 'Ставропольская ГРЭС', type: 'ГРЭС', location: 'Солнечнодольск, Ставрополье', coords: [45.333, 42.000], power: '2423 МВт', fuel: 'Природный газ', units: 8, NOx: 118, SO2: 55, PM: 4.2, pdv: { NOx: 170, SO2: 130, PM: 15 }, trend: { NOx: -2, SO2: 0, PM: -1 }, forecast: { NOx: '112', SO2: '53', PM: '3.9' }, description: 'Крупнейшая на Северном Кавказе' },
+            shatura: { name: 'Шатурская ГРЭС', type: 'ГРЭС', location: 'г. Шатура, Московская обл.', coords: [55.566, 39.550], power: '1500 МВт', fuel: 'Газ, уголь', units: 6, NOx: 168, SO2: 144, PM: 18.5, pdv: { NOx: 220, SO2: 200, PM: 30 }, trend: { NOx: 0, SO2: +2, PM: +2 }, forecast: { NOx: '170', SO2: '150', PM: '19' }, description: 'Одна из старейших электростанций России' },
+            belovo: { name: 'Беловская ГРЭС', type: 'ГРЭС', location: 'Кемеровская обл.', coords: [54.416, 86.300], power: '1260 МВт', fuel: 'Уголь', units: 6, NOx: 245, SO2: 280, PM: 42, pdv: { NOx: 290, SO2: 340, PM: 55 }, trend: { NOx: +2, SO2: +3, PM: +1 }, forecast: { NOx: '250', SO2: '290', PM: '44' }, description: 'Крупная угольная станция в Сибири' },
+            berezovo: { name: 'Березовская ГРЭС', type: 'ГРЭС', location: 'Красноярский край', coords: [55.666, 89.000], power: '2400 МВт', fuel: 'Бурый уголь', units: 3, NOx: 260, SO2: 300, PM: 45, pdv: { NOx: 310, SO2: 360, PM: 58 }, trend: { NOx: +1, SO2: +2, PM: 0 }, forecast: { NOx: '265', SO2: '310', PM: '46' }, description: 'Работает на мощных угольных блоках' },
+            mos21: { name: 'ТЭЦ-21 Мосэнерго', type: 'ТЭЦ', location: 'г. Москва', coords: [55.75, 37.6], power: '1765 МВт', fuel: 'Газ', units: 8, NOx: 132, SO2: 62, PM: 5.9, pdv: { NOx: 180, SO2: 150, PM: 20 }, trend: { NOx: -2, SO2: -1, PM: 0 }, forecast: { NOx: '128', SO2: '60', PM: '5.5' }, description: 'Одна из крупнейших ТЭЦ Москвы' },
+            mos22: { name: 'ТЭЦ-22 Мосэнерго', type: 'ТЭЦ', location: 'г. Москва', coords: [55.85, 37.7], power: '1365 МВт', fuel: 'Газ, уголь', units: 8, NOx: 145, SO2: 88, PM: 9.2, pdv: { NOx: 200, SO2: 170, PM: 25 }, trend: { NOx: 0, SO2: +1, PM: +1 }, forecast: { NOx: '148', SO2: '92', PM: '9.8' }, description: 'Расположена в районе Дзержинского' },
+            mos23: { name: 'ТЭЦ-23 Мосэнерго', type: 'ТЭЦ', location: 'г. Москва', coords: [55.65, 37.8], power: '1420 МВт', fuel: 'Газ', units: 8, NOx: 128, SO2: 60, PM: 5.5, pdv: { NOx: 180, SO2: 150, PM: 20 }, trend: { NOx: -1, SO2: -2, PM: -1 }, forecast: { NOx: '124', SO2: '57', PM: '5.0' }, description: 'На юго-востоке Москвы' },
+            nsk5: { name: 'Новосибирская ТЭЦ-5', type: 'ТЭЦ', location: 'Новосибирск', coords: [55.0, 82.9], power: '1200 МВт', fuel: 'Уголь', units: 6, NOx: 195, SO2: 210, PM: 28, pdv: { NOx: 240, SO2: 280, PM: 40 }, trend: { NOx: +2, SO2: +3, PM: +1 }, forecast: { NOx: '200', SO2: '220', PM: '29' }, description: 'Крупнейшая ТЭЦ в Сибири' },
+            krasnodar: { name: 'Краснодарская ТЭЦ', type: 'ТЭЦ', location: 'Краснодар', coords: [45.0, 39.0], power: '1025 МВт', fuel: 'Газ', units: 5, NOx: 112, SO2: 58, PM: 6.8, pdv: { NOx: 170, SO2: 140, PM: 18 }, trend: { NOx: -2, SO2: -1, PM: -1 }, forecast: { NOx: '108', SO2: '55', PM: '6.2' }, description: 'Основной источник энергии для Кубани' },
+            irkutsk10: { name: 'Иркутская ТЭЦ-10', type: 'ТЭЦ', location: 'Иркутская обл.', coords: [52.283, 104.300], power: '1110 МВт', fuel: 'Уголь', units: 8, NOx: 135, SO2: 140, PM: 15.2, pdv: { NOx: 180, SO2: 200, PM: 25 }, trend: { NOx: -1, SO2: +1, PM: -2 }, forecast: { NOx: '130', SO2: '145', PM: '14.5' }, description: 'Крупнейшая ТЭЦ Иркутской области' },
+            chelni: { name: 'Наб.Челнинская ТЭЦ', type: 'ТЭЦ', location: 'Татарстан', coords: [55.716, 52.366], power: '1180 МВт', fuel: 'Газ', units: 10, NOx: 128, SO2: 72, PM: 7.5, pdv: { NOx: 190, SO2: 160, PM: 22 }, trend: { NOx: -1, SO2: 0, PM: -2 }, forecast: { NOx: '124', SO2: '70', PM: '7.0' }, description: 'Снабжает энергией автоград' },
+            voronezh: { name: 'Воронежская ТЭЦ', type: 'ТЭЦ', location: 'г. Воронеж', coords: [51.666, 39.166], power: '505 МВт', fuel: 'Газ', units: 4, NOx: 118, SO2: 54, PM: 4.8, pdv: { NOx: 170, SO2: 140, PM: 18 }, trend: { NOx: -1, SO2: 0, PM: -1 }, forecast: { NOx: '114', SO2: '52', PM: '4.5' }, description: 'Основной источник тепла для Воронежа' },
+            lipetsk: { name: 'Липецкая ТЭЦ', type: 'ТЭЦ', location: 'г. Липецк', coords: [52.616, 39.600], power: '534 МВт', fuel: 'Газ', units: 5, NOx: 125, SO2: 68, PM: 6.1, pdv: { NOx: 180, SO2: 150, PM: 20 }, trend: { NOx: 0, SO2: +1, PM: 0 }, forecast: { NOx: '126', SO2: '70', PM: '6.2' }, description: 'Работает на Новолипецкий комбинат' },
+            seversk: { name: 'Северская ТЭЦ', type: 'ТЭЦ', location: 'г. Северск', coords: [56.600, 84.850], power: '399 МВт', fuel: 'Газ', units: 4, NOx: 108, SO2: 50, PM: 4.2, pdv: { NOx: 160, SO2: 130, PM: 16 }, trend: { NOx: -2, SO2: -1, PM: -1 }, forecast: { NOx: '104', SO2: '48', PM: '3.9' }, description: 'Экологически чистая газовая ТЭЦ' },
+            chaun: { name: 'Чаунская ТЭЦ', type: 'ТЭЦ', location: 'г. Певек', coords: [69.400, 170.300], power: '34 МВт', fuel: 'Уголь', units: 4, NOx: 158, SO2: 185, PM: 22, pdv: { NOx: 200, SO2: 220, PM: 30 }, trend: { NOx: +2, SO2: +3, PM: +1 }, forecast: { NOx: '165', SO2: '195', PM: '24' }, description: 'Самая северная ТЭЦ России' },
+            amur: { name: 'Амурская ТЭЦ-1', type: 'ТЭЦ', location: 'г. Амурск', coords: [50.216, 136.900], power: '205 МВт', fuel: 'Газ, уголь', units: 3, NOx: 142, SO2: 120, PM: 14, pdv: { NOx: 190, SO2: 170, PM: 22 }, trend: { NOx: +1, SO2: +2, PM: 0 }, forecast: { NOx: '146', SO2: '125', PM: '14.5' }, description: 'Снабжает энергией Хабаровский край' }
+        };
+
+        let currentModalStationId = null;
+        let chartHistory;
+
+        function updateLastUpdateTime() {
+            const now = new Date();
+            const formatted = now.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            document.getElementById('lastUpdateTime').innerText = formatted;
+        }
+
+        function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
+
+        function generateHistoryData(currentPower, currentEmissions, days = 30) {
+            const dates = [], powerData = [], emissionsData = [];
+            const today = new Date();
+            for (let i = days; i >= 0; i--) {
+                const date = new Date(today); date.setDate(today.getDate() - i);
+                dates.push(date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }));
+                if (i === days) {
+                    powerData.push(Math.round(currentPower * (0.7 + Math.random() * 0.6)));
+                    emissionsData.push(Math.round(currentEmissions * (0.7 + Math.random() * 0.6)));
+                } else if (i === 0) {
+                    powerData.push(currentPower);
+                    emissionsData.push(currentEmissions);
+                } else {
+                    const prevPower = powerData[powerData.length-1];
+                    const prevEmissions = emissionsData[emissionsData.length-1];
+                    let valPower = prevPower + (currentPower - prevPower) * (1 / (days - i + 1));
+                    let valEmissions = prevEmissions + (currentEmissions - prevEmissions) * (1 / (days - i + 1));
+                    valPower = valPower * (0.95 + Math.random() * 0.1);
+                    valEmissions = valEmissions * (0.95 + Math.random() * 0.1);
+                    powerData.push(Math.round(valPower));
+                    emissionsData.push(Math.round(valEmissions));
+                }
+            }
+            return { dates, powerData, emissionsData };
+        }
+
+        function captureChartHistory() {
+            const power = Number(document.getElementById('totalPowerValue').textContent.replace(/[^0-9]/g, ''));
+            const emissions = Number(document.getElementById('totalEmissions').textContent.replace(/[^0-9]/g, ''));
+            chartHistory = generateHistoryData(power, emissions, 30);
+        }
+
+        function drawChart(id, values, stroke) {
+            const canvas = document.getElementById(id);
+            if (!canvas.clientWidth) return;
+            canvas.width = canvas.clientWidth;
+            canvas.height = canvas.clientHeight;
+            const ctx = canvas.getContext('2d');
+            const bottom = canvas.height - 30, left = 60, right = canvas.width - 15, top = 14;
+            const min = Math.min(...values), max = Math.max(...values);
+            ctx.font = '12px system-ui';
+            for (let i = 0; i <= 4; i++) {
+                const y = top + (bottom - top) * i / 4;
+                ctx.strokeStyle = '#294760';
+                ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
+                ctx.fillStyle = '#a4bed8';
+                ctx.fillText(Math.round(max - (max - min) * i / 4).toLocaleString('ru-RU'), 3, y + 4);
+            }
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            values.forEach((value, i) => {
+                const x = left + (right-left) * i / (values.length-1);
+                const y = bottom - (bottom-top) * (value-min) / Math.max(1, max-min);
+                if (i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+            });
+            ctx.stroke();
+            ctx.fillStyle = '#a4bed8';
+            ctx.fillText('День 1', left, bottom + 23);
+            ctx.fillText('День 31', right - 46, bottom + 23);
+        }
+
+        function updateCharts() {
+            drawChart('powerChart', chartHistory.powerData, '#74baff');
+            drawChart('emissionsChart', chartHistory.emissionsData, '#ffa270');
+        }
+
+        function refreshData() {
+            const wasModalOpen = document.getElementById('stationModal').classList.contains('active');
+            const openedStationId = wasModalOpen ? currentModalStationId : null;
+            for (let key in stationsData) {
+                const s = stationsData[key];
+                const oldNOx = s.NOx, oldSO2 = s.SO2, oldPM = s.PM;
+                let newNOx = s.NOx * (1 + (Math.random() - 0.5) * 0.3);
+                let newSO2 = s.SO2 * (1 + (Math.random() - 0.5) * 0.3);
+                let newPM = s.PM * (1 + (Math.random() - 0.5) * 0.3);
+                const keepExceed = 0.15;
+                if (newNOx > s.pdv.NOx && Math.random() > keepExceed) newNOx = s.pdv.NOx * (0.85 + Math.random() * 0.1);
+                if (newSO2 > s.pdv.SO2 && Math.random() > keepExceed) newSO2 = s.pdv.SO2 * (0.85 + Math.random() * 0.1);
+                if (newPM > s.pdv.PM && Math.random() > keepExceed) newPM = s.pdv.PM * (0.85 + Math.random() * 0.1);
+                s.NOx = Math.round(clamp(newNOx, 0, s.pdv.NOx * 2) * 10) / 10;
+                s.SO2 = Math.round(clamp(newSO2, 0, s.pdv.SO2 * 2) * 10) / 10;
+                s.PM = Math.round(clamp(newPM, 0, s.pdv.PM * 2) * 10) / 10;
+                s.trend.NOx = Math.round(((s.NOx - oldNOx) / oldNOx) * 100);
+                s.trend.SO2 = Math.round(((s.SO2 - oldSO2) / oldSO2) * 100);
+                s.trend.PM = Math.round(((s.PM - oldPM) / oldPM) * 100);
+                s.forecast.NOx = (s.NOx * (1 + (Math.random() - 0.5) * 0.08)).toFixed(1);
+                s.forecast.SO2 = (s.SO2 * (1 + (Math.random() - 0.5) * 0.08)).toFixed(1);
+                s.forecast.PM = (s.PM * (1 + (Math.random() - 0.5) * 0.08)).toFixed(1);
+            }
+            updateMainWidgets();
+            renderAllStations();
+            captureChartHistory();
+            updateCharts();
+            updateLastUpdateTime();
+            if (wasModalOpen && openedStationId && stationsData[openedStationId]) openStationModal(openedStationId);
+        }
+
+        function updateMainWidgets() {
+            let normal = 0, warning = 0, over = 0, totalNOx = 0, totalSO2 = 0, totalPM = 0;
+            for (let key in stationsData) {
+                const s = stationsData[key];
+                totalNOx += s.NOx; totalSO2 += s.SO2; totalPM += s.PM;
+                const noxOk = s.NOx <= s.pdv.NOx, so2Ok = s.SO2 <= s.pdv.SO2, pmOk = s.PM <= s.pdv.PM;
+                if (noxOk && so2Ok && pmOk) {
+                    if (s.NOx > s.pdv.NOx * 0.85 || s.SO2 > s.pdv.SO2 * 0.85 || s.PM > s.pdv.PM * 0.85) warning++;
+                    else normal++;
+                } else if (s.NOx > s.pdv.NOx || s.SO2 > s.pdv.SO2 || s.PM > s.pdv.PM) over++;
+                else warning++;
+            }
+            const totalEmissionsValue = Math.round((totalNOx + totalSO2 + totalPM) * 1.5);
+            document.getElementById('totalEmissions').innerHTML = totalEmissionsValue + ' <span style="font-size:1rem;">т</span>';
+            const ep = Math.min(100, Math.round((totalEmissionsValue / 18900) * 100));
+            document.getElementById('emissionsPercent').innerHTML = ep + '% от учебного порога';
+            document.getElementById('emissionsProgressFill').style.width = ep + '%';
+            document.getElementById('stationsNormal').innerText = normal;
+            document.getElementById('stationsWarning').innerText = warning;
+            document.getElementById('stationsOverlimit').innerText = over;
+            document.getElementById('stationsNormalFill').style.width = Math.round((normal/24)*100)+'%';
+            document.getElementById('stationsWarningFill').style.width = Math.round((warning/24)*100)+'%';
+            document.getElementById('stationsOverlimitFill').style.width = Math.round((over/24)*100)+'%';
+            let powerValue = 1847320 + Math.floor(Math.random() * 80000) - 40000;
+            if (powerValue < 1500000) powerValue = 1500000;
+            document.getElementById('totalPowerValue').innerHTML = powerValue.toLocaleString() + ' <span class="power-unit">МВт·ч</span>';
+            const trendChange = (Math.random() - 0.5) * 1.2;
+            const trendPercent = (trendChange >= 0 ? '+' : '') + trendChange.toFixed(1) + '%';
+            const trendIcon = trendChange >= 0 ? 'fa-arrow-up' : 'fa-arrow-down';
+            document.getElementById('powerTrendBadge').innerHTML = `<i class="fas ${trendIcon}"></i> ${trendPercent}`;
+        }
+
+        function openStationModal(stationId) {
+            const s = stationsData[stationId];
+            if (!s) return;
+            currentModalStationId = stationId;
+            document.getElementById('modalStationName').innerHTML = `${s.name} <span>${s.type}</span>`;
+            const noxP = (s.NOx / s.pdv.NOx * 100).toFixed(0), so2P = (s.SO2 / s.pdv.SO2 * 100).toFixed(0), pmP = (s.PM / s.pdv.PM * 100).toFixed(0);
+            const getColor = (val, pdv) => val > pdv ? 'red' : (val > pdv*0.85 ? 'orange' : 'green');
+            const infoHtml = `<p class="inline-demo">Учебный пример. Показатели этой карточки смоделированы.</p>
+                
+                <div class="info-section"><div class="info-title"><i class="fas fa-map-marker-alt"></i> Расположение</div><div style="background:#0a1e32; border-radius:20px; padding:15px;"><i class="fas fa-location-dot" style="color:#4d94e6; margin-right:10px;"></i> ${s.location}<br><small>Ориентировочно: ${s.coords[0]}° с. ш., ${s.coords[1]}° в. д.</small></div></div>
+                <div class="info-section"><div class="info-title"><i class="fas fa-chart-bar"></i> Характеристики из авторской подборки</div><div class="info-grid"><div class="info-item"><div class="info-item-label">Мощность</div><div class="info-item-value">${s.power}</div></div><div class="info-item"><div class="info-item-label">Топливо</div><div class="info-item-value">${s.fuel}</div></div><div class="info-item"><div class="info-item-label">Блоков</div><div class="info-item-value">${s.units}</div></div><div class="info-item"><div class="info-item-label">Описание</div><div class="info-item-value" style="font-size:0.9rem;">${s.description}</div></div></div></div>
+                <div class="info-section"><div class="info-title"><i class="fas fa-smog"></i> Условные показатели выбросов</div><table class="emissions-table"><tr><th>Вещество</th><th>Значение</th><th>Учебный порог</th><th>%</th><th>Тренд</th></tr><tr><td>NOx</td><td><strong>${s.NOx}</strong> мг/м³</td><td>${s.pdv.NOx}</td><td><div class="progress-bar"><div class="progress-fill fill-${getColor(s.NOx, s.pdv.NOx)}" style="width:${noxP}%"></div></div></td><td>${s.trend.NOx > 0 ? '↑' : '↓'} ${Math.abs(s.trend.NOx)}%</td></tr><tr><td>SO₂</td><td><strong>${s.SO2}</strong> мг/м³</td><td>${s.pdv.SO2}</td><td><div class="progress-bar"><div class="progress-fill fill-${getColor(s.SO2, s.pdv.SO2)}" style="width:${so2P}%"></div></div></td><td>${s.trend.SO2 > 0 ? '↑' : '↓'} ${Math.abs(s.trend.SO2)}%</td></tr><tr><td>PM</td><td><strong>${s.PM}</strong> мг/м³</td><td>${s.pdv.PM}</td><td><div class="progress-bar"><div class="progress-fill fill-${getColor(s.PM, s.pdv.PM)}" style="width:${pmP}%"></div></div></td><td>${s.trend.PM > 0 ? '↑' : '↓'} ${Math.abs(s.trend.PM)}%</td></tr></table></div>
+                <div class="forecast-card"><div style="font-size:1.2rem; font-weight:600; margin-bottom:15px;"><i class="fas fa-clock" style="color:#4d94e6; margin-right:10px;"></i> Условный сценарий на 60 минут</div><div class="forecast-items"><div class="forecast-item"><div>NOx</div><div class="forecast-number">${s.forecast.NOx} <span style="font-size:0.9rem;">мг/м³</span></div></div><div class="forecast-item"><div>SO₂</div><div class="forecast-number">${s.forecast.SO2} <span style="font-size:0.9rem;">мг/м³</span></div></div><div class="forecast-item"><div>PM</div><div class="forecast-number">${s.forecast.PM} <span style="font-size:0.9rem;">мг/м³</span></div></div></div><div class="recommendation"><i class="fas fa-robot" style="font-size:2rem; color:#4d94e6;"></i><span>${s.NOx > s.pdv.NOx*0.85 ? 'В модели показатель приближается к порогу' : 'В модели показатель ниже порога'}</span></div></div>`;
+            document.getElementById('modalStationInfo').innerHTML = infoHtml;
+            document.getElementById('stationModal').classList.add('active');
+            document.querySelector(".close-modal").focus();
+        }
+
+        function closeStationModal() { document.getElementById('stationModal').classList.remove('active'); currentModalStationId = null; }
+
+        function renderAllStations() {
+            const grid = document.getElementById('stationsGrid');
+            const query = document.getElementById('stationQuery').value.trim().toLocaleLowerCase('ru');
+            let html = '';
+            for (let key in stationsData) {
+                const s = stationsData[key];
+                if (!`${s.name} ${s.location}`.toLocaleLowerCase('ru').includes(query)) continue;
+                const noxP = (s.NOx / s.pdv.NOx * 100).toFixed(0), so2P = (s.SO2 / s.pdv.SO2 * 100).toFixed(0), pmP = (s.PM / s.pdv.PM * 100).toFixed(0);
+                const statusColor = s.NOx > s.pdv.NOx ? 'red' : (s.NOx > s.pdv.NOx*0.85 ? 'orange' : 'green');
+                const statusText = s.NOx > s.pdv.NOx ? 'Выше порога' : (s.NOx > s.pdv.NOx*0.85 ? 'Около порога' : 'Ниже порога');
+                html += `<div class="station-card" role="button" tabindex="0" onkeydown="if(event.key==='Enter'){this.click();}" onclick="openStationModal('${key}')"><div class="card-content"><div class="card-header"><span class="card-name">${s.name}</span><span class="card-type">${s.type}</span></div><div class="card-location"><i class="fas fa-map-marker-alt"></i> ${s.location}</div><div class="card-metrics"><div class="card-metric"><div class="card-metric-label">NOx</div><div class="card-metric-value">${s.NOx}</div><div class="card-metric-pdv">Порог ${s.pdv.NOx}</div><div style="font-size:0.7rem; color:${noxP>85?'#ffa270':'#8bc34a'};">${noxP}%</div></div><div class="card-metric"><div class="card-metric-label">SO₂</div><div class="card-metric-value">${s.SO2}</div><div class="card-metric-pdv">Порог ${s.pdv.SO2}</div><div style="font-size:0.7rem; color:${so2P>85?'#ffa270':'#8bc34a'};">${so2P}%</div></div><div class="card-metric"><div class="card-metric-label">PM</div><div class="card-metric-value">${s.PM}</div><div class="card-metric-pdv">Порог ${s.pdv.PM}</div><div style="font-size:0.7rem; color:${pmP>85?'#ffa270':'#8bc34a'};">${pmP}%</div></div><div class="card-metric"><div class="card-metric-label">Мощность</div><div class="card-metric-value">${s.power}</div><div class="card-metric-pdv">${s.units} блоков</div></div></div><div class="card-footer"><div class="card-status"><span class="legend-dot dot-${statusColor}"></span><span>${statusText}</span></div><span style="color:#4d94e6;"><i class="fas fa-map"></i> Открыть карточку</span></div></div></div>`;
+            }
+            grid.innerHTML = html || '<p>По запросу ничего не найдено.</p>';
+        }
+
+        function showTab(tab, event) {
+            if (event && event.currentTarget) { document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active')); event.currentTarget.classList.add('active'); }
+            document.getElementById('mainView').style.display = 'none';
+            document.getElementById('stationsView').classList.remove('active');
+            document.getElementById('chartsView').classList.remove('active');
+            document.getElementById('aboutView').classList.remove('active');
+            if (tab === 'main') document.getElementById('mainView').style.display = 'block';
+            else if (tab === 'stations') document.getElementById('stationsView').classList.add('active');
+            else if (tab === 'charts') { document.getElementById('chartsView').classList.add('active'); updateCharts(); }
+            else if (tab === 'about') document.getElementById('aboutView').classList.add('active');
+        }
+
+        window.onload = () => {
+            renderAllStations();
+            updateMainWidgets();
+            captureChartHistory();
+            updateCharts();
+            updateLastUpdateTime();
+            document.getElementById('stationQuery').addEventListener('input', renderAllStations);
+            window.addEventListener('resize', updateCharts);
+            window.addEventListener('keydown', event => { if (event.key === 'Escape') closeStationModal(); });
+        };
+    </script>
+</body>
+</html>

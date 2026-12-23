@@ -5,6 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import android.graphics.Color
 import android.os.Bundle
+import android.content.Intent
+import android.widget.Button
+import android.widget.LinearLayout
 import android.view.View
 import android.webkit.JavascriptInterface
 import ru.aeroshield.app.Hub
@@ -24,12 +27,20 @@ class EcoActivity : ComponentActivity() {
         window.navigationBarColor = background
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
             View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        if (intent.getBooleanExtra("stationGuide", false)) {
+            showStationGuide()
+            return
+        }
         if (intent.getBooleanExtra("visualDemo", false)) {
             setContent { DemoConsole { finish() } }
             return
         }
         if (!intent.getBooleanExtra("showMap", false)) {
-            setContent { ApprovedDesign(openControls = { finish() }) }
+            setContent {
+                ApprovedDesign(openControls = { finish() }, openStations = {
+                    startActivity(Intent(this, EcoActivity::class.java).putExtra("stationGuide", true))
+                })
+            }
             return
         }
         val dispatcher = WebView(this).apply {
@@ -53,6 +64,35 @@ class EcoActivity : ComponentActivity() {
         screen = dispatcher
         setContentView(dispatcher)
         dispatcher.loadUrl("file:///android_asset/quiet-home.html#operator-map")
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun showStationGuide() {
+        val guide = WebView(this).apply {
+            setBackgroundColor(Color.rgb(11, 26, 42))
+            settings.javaScriptEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.blockNetworkLoads = true
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+            }
+        }
+        val back = Button(this).apply {
+            text = "← В АэроЩит-ГО"
+            isAllCaps = false
+            setTextColor(Color.rgb(23, 60, 51))
+            setBackgroundColor(Color.rgb(233, 244, 237))
+            setOnClickListener { finish() }
+        }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(back, LinearLayout.LayoutParams(-1, -2))
+            addView(guide, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        screen = guide
+        setContentView(layout)
+        guide.loadUrl("file:///android_asset/stations.html")
     }
 
     override fun onDestroy() {

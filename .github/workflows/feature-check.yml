@@ -21,12 +21,12 @@ jobs:
       - run: gradle assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: AeroShield-GO-1.17-apk
+          name: AeroShield-GO-1.18-apk
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Publish test APK
         if: github.ref == 'refs/heads/feature/visual-match'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk AeroShield-GO-1.17-preview.apk
-          gh release create "v1.17-preview-${GITHUB_RUN_NUMBER}" AeroShield-GO-1.17-preview.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "АэроЩит-ГО 1.17 — тестовая сборка" --notes "Тестовая сборка: единая таблица ПЭТ, пропорции, банка крышек, адресная учебная тревога. Фотографии сохранены. Визуальная проверка не подтверждена."
+          cp app/build/outputs/apk/debug/app-debug.apk AeroShield-GO-1.18-preview.apk
+          gh release create "v1.18-preview-${GITHUB_RUN_NUMBER}" AeroShield-GO-1.18-preview.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "АэроЩит-ГО 1.18 — тестовая сборка" --notes "В «Советнике» добавлен офлайн-справочник на 24 станции с учебными показателями, поиском и графиками."
