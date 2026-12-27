@@ -49,3 +49,11 @@ assert(ctx.overHtml({kind:1,ack:2}).includes('Подтвердите получ�
 assert(!ctx.overHtml({kind:1,ack:2}).includes('Пройдите в укрытие'));
 assert(ctx.overHtml({kind:2,ack:0,pending:true}).includes('Отправка ответа'));
 console.log('Invalid payload, stale alarm, acknowledgement labels and weather validation passed');
+
+// Unlocking audio on interaction must not trigger a siren.
+let sounds=0;
+ctx.window={AudioContext:function(){this.resume=()=>{};this.currentTime=0;this.createOscillator=()=>{sounds++;return {frequency:{},connect(){},start(){},stop(){}}};this.createGain=()=>({gain:{},connect(){}});this.destination={}}};
+ctx.actx=null;
+let start=script.indexOf('function beep(');vm.runInContext(script.slice(start,script.indexOf('\n',start)),ctx);
+ctx.beep(0);assert.strictEqual(sounds,0);ctx.beep(3,988);assert.strictEqual(sounds,3);
+console.log('Audio unlock is silent');

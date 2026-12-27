@@ -237,13 +237,13 @@ private fun MapLink(query: String, label: String = "Открыть карту") 
  Panel { Column(Modifier.fillMaxWidth()){
  ReferenceArt("lake",Modifier.fillMaxWidth().aspectRatio(2.29f),"Условная иллюстрация водоёма")
  Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
- Label(detail.substringBefore(" ·"),26,true)
- Label("Группа озёр: "+detail.substringAfter(" ·"),18,true)
+ Label(detail.substringBefore(" ·").trim(),26,true)
+ Label("Группа озёр: "+detail.substringAfter(" ·").trim(),18,true)
  Label("Водоём включён в каталог Шатурского округа. Озёра и прибрежные территории важны для местной экосистемы. Для оценки состояния воды необходимы реальные измерения температуры, прозрачности и химического состава.",17)
  Label("Температура: нет замера",17)
  Label("Качество воды: нет актуальных измерений",17)
  Label("Изображение условное, не фотография выбранного озера.",13)
- MapLink(detail.substringBefore(" ·")+" Шатурский округ "+detail.substringAfter(" ·"))
+ MapLink(detail.substringBefore(" ·").trim()+" Шатурский округ "+detail.substringAfter(" ·").trim())
  SourceLink("https://www.shatura.ru/docs/doc/generalnyj-plan-gorodskogo-okruga-shatura-moskovskoj-oblasti-211217","Документ администрации · Генплан, том 2")
  }
  } }

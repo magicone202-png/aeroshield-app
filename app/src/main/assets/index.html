@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="ui-version" content="15">
+<meta name="ui-version" content="16">
 <!-- AEROSHIELD_UI: этот файл приложение скачивает с GitHub как обновление экранов -->
 <title>АэроЩит-ГО</title>
 <style>
@@ -150,7 +150,7 @@ function hms(e){return e.t?new Date(e.t*1000).toLocaleTimeString('ru-RU'):'+'+e.
 function dur(s){return s<60?s+' с':Math.floor(s/60)+' мин'}
 function toast(t){var el=$('toast');el.textContent=t;el.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(function(){el.style.display='none'},2500)}
 var actx=null;
-function beep(n,f){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume();var t=actx.currentTime;for(var i=0;i<(n||2);i++){var o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=f||880;g.gain.value=.08;o.connect(g);g.connect(actx.destination);o.start(t+i*.35);o.stop(t+i*.35+.22)}}catch(e){}}
+function beep(n,f){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume();var t=actx.currentTime;for(var i=0;i<(n==null?2:n);i++){var o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=f||880;g.gain.value=.08;o.connect(g);g.connect(actx.destination);o.start(t+i*.35);o.stop(t+i*.35+.22)}}catch(e){}}
 function vib(ms){if(NATIVE)Android.vibrate(ms);else try{navigator.vibrate(ms)}catch(e){}}
 
 /* ===== Данные ===== */

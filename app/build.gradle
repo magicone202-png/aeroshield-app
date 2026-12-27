@@ -22,8 +22,8 @@ android {
         minSdk 26
         targetSdk 34
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        versionCode 21
-        versionName '1.20-contest'
+        versionCode 22
+        versionName '1.20.1-contest'
     }
     buildTypes {
         release { minifyEnabled false }
