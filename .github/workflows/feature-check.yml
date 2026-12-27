@@ -18,18 +18,19 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: node tests/demo-test.js
+      - run: node tests/station-site-test.js
       - run: gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: AeroShield-GO-1.20.1-apk
+          name: AeroShield-GO-1.21-apk
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Publish test APK
         if: github.ref == 'refs/heads/feature/visual-match'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk AeroShield-GO-1.20.1-contest.apk
-          gh release create "v1.20.1-contest-${GITHUB_RUN_NUMBER}" AeroShield-GO-1.20.1-contest.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "АэроЩит-ГО 1.20.1 — конкурсная сборка" --notes "Исправления навигации, учёта вторсырья, показаний прибора и учебных сценариев. Автоматические модульные тесты и сборка APK; статус проверки экранов смотрите в Actions."
+          cp app/build/outputs/apk/debug/app-debug.apk AeroShield-GO-1.21-contest.apk
+          gh release create "v1.21-contest-${GITHUB_RUN_NUMBER}" AeroShield-GO-1.21-contest.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "АэроЩит-ГО 1.21 — конкурсная сборка" --notes "Оригинальный конкурсный сайт экомониторинга: локальные данные, 24 станции, статистика, поиск, конкурсная работа. Все показатели сайта демонстрационные. Автоматические модульные тесты и сборка APK; статус проверки экранов смотрите в Actions."
 
 
   ui-smoke:
@@ -58,18 +59,7 @@ jobs:
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
-          script: |
-            adb shell wm size 1080x1920
-            adb shell wm density 440
-            status=0
-            gradle connectedDebugAndroidTest --stacktrace || status=1
-            mkdir -p build/qa/phone build/qa/tablet
-            cp -r app/build/reports/androidTests/connected/. build/qa/phone/ || true
-            adb shell wm size 1600x2560
-            adb shell wm density 240
-            gradle connectedDebugAndroidTest --rerun --stacktrace || status=1
-            cp -r app/build/reports/androidTests/connected/. build/qa/tablet/ || true
-            exit "$status"
+          script: bash tests/ui-smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
