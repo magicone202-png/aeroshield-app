@@ -10,6 +10,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,20 +36,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.min
 
-internal val Paper = Color(0xFFF7F5E9)
-internal val Ink = Color(0xFF183127)
-internal val Forest = Color(0xFF235B35)
+internal val Paper = Color(0xFFF2F5EF)
+internal val Ink = Color(0xFF16352B)
+internal val Forest = Color(0xFF1F5A43)
 internal val Green = Color(0xFF17822C)
-internal val Mint = Color(0xFFE1E6C9)
-private val White = Color(0xFFFFFCF2)
-private val Edge = Color(0xFFDCE6D9)
+internal val Mint = Color(0xFFE1EDDF)
+private val White = Color(0xFFFFFFFF)
+private val Edge = Color(0xFFD4E0D7)
 private val Muted = Color(0xFF525C54)
 private val Red = Color(0xFFB91F20)
 private val labels = listOf("Дом", "Советник", "Погода", "Эковклад", "Защита")
 private val icons = listOf("home", "leaf", "cloud", "sprout", "shield")
 
 @Composable
-internal fun ApprovedDesign(openControls: () -> Unit, openStations: () -> Unit) {
+internal fun ApprovedDesign(openControls: () -> Unit, openStations: () -> Unit, openDemo: () -> Unit = {}) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var live by rememberSaveable { mutableStateOf(false) }
     var map by rememberSaveable { mutableStateOf(false) }
@@ -57,43 +60,35 @@ internal fun ApprovedDesign(openControls: () -> Unit, openStations: () -> Unit) 
     var message by rememberSaveable { mutableStateOf("") }
     var sent by rememberSaveable { mutableStateOf("") }
     var detail by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(tab, detail, factIndex) { if(tab == 1 && detail.isEmpty()) { kotlinx.coroutines.delay(20000); factIndex = (factIndex + 1) % facts.size } }
     BackHandler(detail.isNotEmpty() || map || live || tab != 0) {
         when { detail.isNotEmpty() -> detail = ""; map -> map = false; live -> live = false; else -> tab = 0 }
     }
     MaterialTheme(colorScheme = lightColorScheme(primary = Forest, background = Paper)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Paper), contentAlignment = Alignment.TopCenter) {
-            val width = maxWidth.value
-            val density = LocalDensity.current
-            Box(Modifier.fillMaxSize()) {
-                CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale)) {
-                    Column(Modifier.fillMaxSize()) {
-                        Brand(detail.isNotEmpty() || map || live, if (live) "Прибор" else "Демо",
-                            { if (detail.isNotEmpty()) detail = "" else if (map) map = false else live = false },
-                            { tab = 0; map = false; live = !live })
-                        val scroll = key(tab, map, live, detail) { rememberScrollState() }
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(bottom = 8.dp)) {
-                            when {
-                                detail.isNotEmpty() -> DetailPanel(detail, ledger, { detail = "" }, { detail = it })
-                                map -> MapPage(house, { house = it }) { detail = it }
-                                tab == 0 && live -> LiveReadings(openControls)
-                                tab == 0 -> Home()
-                                tab == 1 -> Advisor(factIndex, { factIndex = (factIndex + 1) % facts.size }, openStations) { detail = it }
-                                tab == 2 -> Weather { detail = it }
-                                tab == 3 -> Contribution(ledger.total("Крышки").toInt(), { detail = "Крышки" }) { detail = it }
-                                else -> Safety(read, { read = true }, { map = true }, message,
-                                    { message = it }, sent, {
-                                        if (message.isNotBlank()) {
-                                            sent = message.trim()
-                                            message = ""
-                                        }
-                                    })
-                            }
+            Column(Modifier.fillMaxSize()) {
+                Brand(detail.isNotEmpty() || map || live, if (live) "Прибор" else "Демо",
+                    { if (detail.isNotEmpty()) detail = "" else if (map) map = false else live = false },
+                    { tab = 0; detail = ""; map = false; live = !live })
+                val scroll = key(tab, map, live, detail) { rememberScrollState() }
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(bottom = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.widthIn(max = 1000.dp).fillMaxWidth()) {
+                        when {
+                            detail.isNotEmpty() -> DetailPanel(detail, ledger, { detail = "" }, { detail = it })
+                            map -> MapPage(house, { house = it }) { detail = it }
+                            tab == 0 && live -> LiveReadings(openControls)
+                            tab == 0 -> Home({ live = true }, openDemo)
+                            tab == 1 -> Advisor(factIndex, { factIndex = (factIndex + 1) % facts.size }, openStations) { detail = it }
+                            tab == 2 -> Weather { detail = it }
+                            tab == 3 -> Contribution(ledger) { detail = it }
+                            else -> Safety(read, { read = true }, { map = true }, message,
+                                { message = it }, sent, {
+                                    if (message.isNotBlank()) { sent = message.trim(); message = "" }
+                                }, openDemo)
                         }
-                        Navigation(tab) { detail = ""; tab = it; map = false; if (it != 0) live = false }
                     }
-
                 }
+                Navigation(tab) { detail = ""; tab = it; map = false; if (it != 0) live = false }
             }
         }
     }
@@ -102,23 +97,23 @@ internal fun ApprovedDesign(openControls: () -> Unit, openStations: () -> Unit) 
 @Composable
 internal fun Label(text: String, size: Int, bold: Boolean = false, color: Color = Ink,
                   modifier: Modifier = Modifier) {
-    Text(text, modifier, color = color, fontSize = (size + if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 2 else 0).sp,
-        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, lineHeight = (size + if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 6 else 3).sp)
+    Text(text, modifier, color = color, fontSize = size.sp,
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, lineHeight = (size + 5).sp)
 }
 
 @Composable
 private fun Brand(back: Boolean, mode: String, onBack: () -> Unit, onMode: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(57.dp).padding(horizontal = 19.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (back) {
-            Box(Modifier.size(30.dp).clickable(onClickLabel = "Назад", onClick = onBack),
+            Box(Modifier.size(48.dp).clickable(onClickLabel = "Назад", onClick = onBack),
                 contentAlignment = Alignment.Center) { Glyph("back", Modifier.size(19.dp)) }
             Spacer(Modifier.width(6.dp))
         }
         Glyph("logo", Modifier.size(39.dp), Forest)
         Spacer(Modifier.width(7.dp))
-        Label("АэроЩит-ГО", 20, true, modifier = Modifier.weight(1f))
-        Box(Modifier.clickable(role = Role.Button, onClickLabel = "Переключить демо и прибор", onClick = onMode)) {
+        Column(Modifier.weight(1f)) { Label("АэроЩит-ГО", 21, true); Label("Шатурский округ", 12, color = Muted) }
+        Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Переключить демо и прибор", onClick = onMode), contentAlignment = Alignment.Center) {
             Badge(mode)
         }
     }
@@ -134,16 +129,16 @@ private fun Badge(text: String, color: Color = Mint, ink: Color = Ink) {
 @Composable
 private fun Navigation(tab: Int, onTab: (Int) -> Unit) {
     Spacer(Modifier.fillMaxWidth().height(1.dp).background(Edge))
-    Row(Modifier.fillMaxWidth().height(64.dp).background(White).padding(horizontal = 4.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).background(White).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         labels.forEachIndexed { index, label ->
             val active = tab == index
-            Column(Modifier.weight(1f).fillMaxHeight().padding(3.dp).clip(RoundedCornerShape(12.dp)).background(if (active) Mint else White).semantics { selected = active }
+            Column(Modifier.weight(1f).heightIn(min = 62.dp).padding(3.dp).clip(RoundedCornerShape(12.dp)).background(if (active) Forest else White).semantics { selected = active }
                 .clickable(role = Role.Tab) { onTab(index) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Glyph(icons[index], Modifier.size(24.dp), if (active) Green else Ink, active)
+                Glyph(icons[index], Modifier.size(24.dp), if (active) White else Ink, false)
                 Spacer(Modifier.height(2.dp))
-                Text(label, color = if (active) Green else Ink, fontSize = 11.sp,
+                Text(label, color = if (active) White else Ink, fontSize = 11.sp,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center)
             }
         }
@@ -155,9 +150,9 @@ private fun Page(title: String, decoration: Boolean = false, subtitle: String? =
                  content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxWidth()) {
         if (decoration) Illustration("branch", Modifier.align(Alignment.TopEnd).size(112.dp, 72.dp))
-        Column(Modifier.padding(horizontal = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 20.dp else 11.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 24.dp else 16.dp)) {
             Column(Modifier.padding(start = 8.dp, top = 2.dp, bottom = 13.dp)) {
-                Label(title, 28, true)
+                Label(title, 26, true)
                 if (subtitle != null) Label(subtitle, 16, color = Muted)
             }
             content()
@@ -173,64 +168,97 @@ internal fun Panel(modifier: Modifier = Modifier, color: Color = White, radius: 
 }
 
 @Composable
-private fun Home() = Page("Качество воздуха сейчас", true, "Шатура и окрестности · Демо") {
-    Panel(Modifier.height(126.dp)) {
-        ReferenceArt("lake", Modifier.align(Alignment.CenterEnd).size(130.dp, 126.dp))
-        Row(Modifier.fillMaxSize().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(108.dp), contentAlignment = Alignment.Center) {
-                Illustration("ring", Modifier.fillMaxSize())
-                Label("28", 43, true)
-            }
-            Spacer(Modifier.width(14.dp))
-            Spacer(Modifier.height(62.dp).width(1.dp).background(Color(0xFFB9CBC0)))
-            Column(Modifier.weight(1f).background(White.copy(alpha = .88f)).padding(8.dp)) { Label("Хорошее", 20, true); Label("Демонстрационный индекс", 13) }
-        }
-    }
-    Spacer(Modifier.height(9.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Sensor("CO", "0,9", "мг/м³", 0, Modifier.weight(1f))
-        Sensor("SO₂", "0,012", "мг/м³", 1, Modifier.weight(1f))
-    }
-    Spacer(Modifier.height(7.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Sensor("PM2.5", "12,4", "мкг/м³", 2, Modifier.weight(1f))
-        Sensor("PM10", "18,4", "мкг/м³", 3, Modifier.weight(1f))
-    }
-    Spacer(Modifier.height(8.dp))
-    Panel(Modifier.height(84.dp)) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(49.dp).clip(RoundedCornerShape(9.dp)).background(Mint),
-                contentAlignment = Alignment.Center) { Glyph("fan", Modifier.size(37.dp), Green) }
-            Column(Modifier.weight(1f).padding(start = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Label("Вентиляция и фильтр", 15, true)
-                Inline("wind", "Клапан открыт", 12, Green)
-                Inline("filter", "Фильтр выключен", 12, Muted)
-            }
-            Spacer(Modifier.width(1.dp).height(49.dp).background(Edge))
-            Column(Modifier.width(76.dp).padding(start = 13.dp)) {
-                Label("Ресурс", 11, color = Muted)
-                Label("68%", 20, true, Green)
-                Spacer(Modifier.height(4.dp))
-                Progress(.68f, Color(0xFFD7DDDC))
+private fun Home(openLive: () -> Unit, openDemo: () -> Unit) = Page("Воздух и дом", false,
+    "Шатура · учебная панель мониторинга") {
+    val overview: @Composable () -> Unit = {
+        Panel(color = Forest, border = Forest, radius = 22) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Label("Индекс качества воздуха", 16, true, Color.White, Modifier.weight(1f))
+                    Badge("ДЕМО", Color(0xFFDAEBD7), Forest)
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(9.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                            val inset = 6.dp.toPx()
+                            val top = androidx.compose.ui.geometry.Offset(inset, inset)
+                            val sz = androidx.compose.ui.geometry.Size(size.width - 2*inset, size.height - 2*inset)
+                            drawArc(Color.White.copy(alpha=.22f), -90f, 360f, false, top, sz, style=stroke)
+                            drawArc(Color(0xFFA8DF9A), -90f, 101f, false, top, sz, style=stroke)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Label("28", 43, true, Color.White)
+                            Label("индекс", 12, color=Color.White)
+                        }
+                    }
+                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                        Label("Хорошее", 23, true, Color.White)
+                        Label("Пример показаний. Не текущий замер.", 14, color=Color(0xFFE1EDDF))
+                    }
+                }
+                OutlinedButton(onClick=openLive, modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
+                    colors=ButtonDefaults.outlinedButtonColors(contentColor=Color.White),
+                    border=androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha=.65f))) {
+                    Text("Открыть реальные показания")
+                }
             }
         }
+        Spacer(Modifier.height(12.dp))
+        Panel {
+            Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Glyph("fan", Modifier.size(36.dp), Forest)
+                    Label("Вентиляция и фильтр",18,true,modifier=Modifier.padding(start=10.dp))
+                }
+                Inline("wind","Клапан открыт · демо")
+                Inline("filter","Фильтр выключен · демо")
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                    Label("Ресурс фильтра",14);Label("68%",16,true,Forest)
+                }
+                Progress(.68f, Mint)
+            }
+        }
+    }
+    val sensors: @Composable () -> Unit = {
+        Label("Показатели воздуха", 19, true)
+        Label("Учебные значения и условные графики", 13, color=Muted)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Sensor("CO", "0,9", "мг/м³", 0, Modifier.weight(1f))
+            Sensor("SO₂", "0,012", "мг/м³", 1, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Sensor("PM2.5", "12,4", "мкг/м³", 2, Modifier.weight(1f))
+            Sensor("PM10", "18,4", "мкг/м³", 3, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick=openDemo, modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
+            Text("Открыть учебный пульт диспетчера")
+        }
+    }
+    AdaptiveSections(overview, sensors)
+}
+
+@Composable
+private fun AdaptiveSections(first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 640.dp) Row(horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) { first() }
+            Column(Modifier.weight(1f)) { second() }
+        } else Column(verticalArrangement=Arrangement.spacedBy(16.dp)) { Column { first() }; Column { second() } }
     }
 }
 
 @Composable
 private fun Sensor(name: String, value: String, unit: String, graph: Int, modifier: Modifier) {
-    Box(modifier.height(94.dp)) {
-        Panel(Modifier.fillMaxHeight()) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 15.dp, vertical = 8.dp)) {
-                Label(name, 16, true)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Label(value, 24, true)
-                    Spacer(Modifier.width(5.dp))
-                    Label(unit, 13)
-                }
-                Spacer(Modifier.weight(1f))
-                Sparkline(graph, Modifier.fillMaxWidth().height(24.dp))
-            }
+    Panel(modifier) {
+        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            Label(name, 15, true, color=Muted)
+            Label(value, 27, true)
+            Label(unit, 13, color=Muted)
+            Sparkline(graph, Modifier.fillMaxWidth().height(27.dp))
         }
     }
 }
@@ -252,7 +280,7 @@ private fun Advisor(index: Int, refresh: () -> Unit, openStations: () -> Unit, o
     var weakWind by rememberSaveable { mutableStateOf(false) }
     Panel {
         Column(Modifier.fillMaxWidth()) {
-            AdvisorLandscape(Modifier.fillMaxWidth().aspectRatio(1.65f))
+            ReferenceArt("window", Modifier.fillMaxWidth().heightIn(max=300.dp).aspectRatio(1.12f), "Иллюстрация вида из окна на станцию")
             Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Label("Совет по проветриванию",24,true)
                 Label("Учебный режим · выберите условия",15)
@@ -275,7 +303,6 @@ private fun Advisor(index: Int, refresh: () -> Unit, openStations: () -> Unit, o
             AdvisorFactArt(index % facts.size,Modifier.fillMaxWidth().height(150.dp))
             Label(fact.second,23,true)
             Label(fact.third,18)
-            Label(factDetails(fact.second),16)
             TextButton(onClick={onDetail(fact.second)},modifier=Modifier.fillMaxWidth()){Text("Подробнее о факте")}
             Action("Следующий факт",Modifier.height(52.dp),refresh)
         }
@@ -302,74 +329,120 @@ private fun Fact(art: String, title: String, description: String, onDetail: (Str
 }
 
 @Composable
-private fun Weather(onDetail: (String) -> Unit) {
-    Box {
-        Page("Погода и вода", true) {
-            Panel(Modifier.height(139.dp)) {
-                Column(Modifier.fillMaxSize().padding(horizontal = 17.dp, vertical = 9.dp)) {
-                    Inline("pin", "Шатура", 17)
-                    Row(Modifier.padding(start = 15.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Glyph("weather", Modifier.size(68.dp, 55.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Label("−3 °C", 44, true)
-                        Label(" Демо", 12)
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween) {
-                        Inline("wind", "СЗ · 1 м/с", 15)
-                        Spacer(Modifier.height(20.dp).width(1.dp).background(Edge))
-                        Inline("gauge", "756 мм рт. ст.", 15)
-                    }
-                }
-            }
-            Spacer(Modifier.height(9.dp))
-            Panel(Modifier.height(65.dp).clickable { onDetail("Риск НМУ") }, Color(0xFFFFF1D2), border = Color(0xFFF3DDA9)) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(50)).background(Color(0xFFFFDF8D)),
-                        contentAlignment = Alignment.Center) { Glyph("leaf", Modifier.size(26.dp), Color(0xFF735307)) }
-                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                        Label("Риск НМУ", 19, true, Color(0xFF513607))
-                        Label("Слабый ветер", 15)
-                    }
-                    Glyph("chevron", Modifier.size(20.dp), Forest)
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Panel(Modifier.clickable { onDetail("Озеро Святое · Шатурская") }) {
-                Column(Modifier.fillMaxWidth()) {
-                    ReferenceArt("lake", Modifier.fillMaxWidth().aspectRatio(2.29f), "Иллюстрация водоёма")
-                    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                        Label("Озеро Святое", 25, true)
-                        Label("Шатурская группа озёр. Открыть карточку водоёма, описание и карту.", 17)
-                        Inline("waves", "Температура: нет замера", 16)
-                        Badge("Нет измерений")
-                    }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Label("Водоёмы округа", 21, true)
-            Action("Карта водоёмов", Modifier.height(42.dp), { onDetail("Карта водоёмов") })
-            LakeCatalog(onDetail)
-
+private fun Weather(onDetail: (String) -> Unit) = Page("Погода и вода", false, "Шатура · водоёмы Мещёры") {
+    var water by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        listOf(false to "Погода",true to "Водоёмы").forEach { (value,title) ->
+            if(water==value) Button(onClick={water=value},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(title)}
+            else OutlinedButton(onClick={water=value},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(title)}
         }
+    }
+    Spacer(Modifier.height(12.dp))
+    if(!water) {
+        val forecast: @Composable ()->Unit = {
+            Panel(radius=22) {
+                Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Inline("pin","Шатура",18)
+                        Spacer(Modifier.weight(1f));Badge("Демо")
+                    }
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Glyph("weather",Modifier.size(64.dp),Forest)
+                        Spacer(Modifier.width(14.dp));Label("−3 °C",42,true)
+                    }
+                    Label("Учебный пример, не прогноз",14,color=Muted)
+                    Inline("wind","СЗ · 1 м/с",16)
+                    Inline("gauge","756 мм рт. ст.",16)
+                }
+            }
+        }
+        val conditions: @Composable ()->Unit = {
+            Panel(Modifier.clickable(role=Role.Button){onDetail("Риск НМУ")}, color=Color(0xFFFFF1D2),border=Color(0xFFF3DDA9)) {
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Label("Риск НМУ",20,true,Color(0xFF513607))
+                    Label("Слабый ветер · учебная ситуация",15)
+                    Label("Подробнее →",14,true,Forest)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Panel(Modifier.clickable(role=Role.Button){water=true}) {
+                Column {
+                    ReferenceArt("lake",Modifier.fillMaxWidth().aspectRatio(2.29f),"Иллюстрация водоёма")
+                    Column(Modifier.padding(16.dp)) {
+                        Label("Водоёмы округа",21,true)
+                        Label("Каталог озёр и карта",15,color=Muted)
+                    }
+                }
+            }
+        }
+        AdaptiveSections(forecast,conditions)
+    } else {
+        Panel(Modifier.clickable(role=Role.Button){onDetail("Озеро Святое · Шатурская")}) {
+            Column {
+                ReferenceArt("lake", Modifier.fillMaxWidth().heightIn(max=270.dp).aspectRatio(2.29f),"Условная иллюстрация озера")
+                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Label("Озеро Святое",24,true)
+                    Label("Температура и качество воды: нет замера",15,color=Muted)
+                    Label("Открыть карточку →",14,true,Forest)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Action("Карта водоёмов",Modifier.heightIn(min=48.dp),{onDetail("Карта водоёмов")},icon="map")
+        Spacer(Modifier.height(12.dp))
+        LakeCatalog(onDetail)
     }
 }
 
 @Composable
-private fun Contribution(caps: Int, add: () -> Unit, onDetail: (String) -> Unit) = Page("Мой эковклад") {
-    Label("Учитывайте сданные вторичные ресурсы и свой вклад в чистую среду", 15)
-    Panel(Modifier.padding(top = 12.dp)) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Illustration("jar", Modifier.size(230.dp))
-            Label("Крышки", 21, true)
-            Label(caps.toString() + " шт.", 34, true, Forest)
-            Action("Добавить крышки", Modifier.height(48.dp), add, icon = "leaf")
+private fun Contribution(ledger: Ledger, onDetail: (String) -> Unit) = Page("Мой эковклад", false,
+    "Личный учёт вторсырья") {
+    val caps: @Composable () -> Unit = {
+        Panel(color=Mint, border=Mint, radius=22) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment=Alignment.CenterHorizontally) {
+                Illustration("jar", Modifier.size(184.dp))
+                Label("Крышки", 17, true)
+                Label(ledger.total("Крышки").toInt().toString()+" шт.", 36, true, Forest)
+                Spacer(Modifier.height(8.dp))
+                Action("Добавить крышки", Modifier.heightIn(min=48.dp), { onDetail("Крышки") }, icon="leaf")
+            }
         }
     }
-    Label("Другие материалы", 18, true, modifier = Modifier.padding(start = 5.dp, top = 10.dp, bottom = 7.dp))
-    Rows(listOf("bottle" to "ПЭТ-бутылки", "paper" to "Бумага", "battery" to "Батарейки"), onDetail)
-    Spacer(Modifier.height(12.dp))
-    Rows(listOf("pin" to "Пункты приёма", "clock" to "История сдачи", "leaf" to "Статистика"), onDetail)
+    val other: @Composable () -> Unit = {
+        Label("Ваши материалы", 20, true)
+        Spacer(Modifier.height(8.dp))
+        MaterialSummary("bottle", "ПЭТ-бутылки", ledger.total("ПЭТ-бутылки").toInt().toString()+" шт.",
+            "0,33 / 0,5 / 1 / 1,5 / 2 / 5 л", onDetail)
+        Spacer(Modifier.height(8.dp))
+        val paper=ledger.total("Бумага","кг")+ledger.total("Бумага","листы A4")*0.0049896
+        MaterialSummary("paper","Бумага",String.format(java.util.Locale("ru"),"%.2f кг",paper),
+            "Килограммы и листы A4",onDetail)
+        Spacer(Modifier.height(8.dp))
+        MaterialSummary("battery","Батарейки",ledger.total("Батарейки").toInt().toString()+" шт.",
+            "AA, AAA, Крона и другие",onDetail)
+        Spacer(Modifier.height(12.dp))
+        Rows(listOf("pin" to "Пункты приёма", "clock" to "История сдачи", "leaf" to "Статистика"), onDetail)
+    }
+    AdaptiveSections(caps,other)
+}
+
+@Composable
+private fun MaterialSummary(icon:String, title:String, count:String, note:String, onDetail:(String)->Unit) {
+    Panel(Modifier.clickable(role=Role.Button, onClickLabel="Открыть "+title){onDetail(title)}) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment=Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Mint),contentAlignment=Alignment.Center){
+                Glyph(icon,Modifier.size(25.dp),Forest)
+            }
+            Column(Modifier.weight(1f).padding(horizontal=10.dp)) {
+                Label(title,16,true)
+                Label(note,12,color=Muted)
+            }
+            Column(horizontalAlignment=Alignment.End) {
+                Label(count,18,true,Forest)
+                Glyph("chevron",Modifier.size(16.dp),Forest)
+            }
+        }
+    }
 }
 
 @Composable
@@ -400,24 +473,23 @@ private fun Rows(items: List<Pair<String, String>>, onSelect: (String) -> Unit) 
 @Composable
 internal fun Action(text: String, modifier: Modifier = Modifier, onClick: () -> Unit,
                    color: Color = Forest, size: Int = 16, icon: String? = null) {
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(color)
-        .clickable(role = Role.Button, onClick = onClick),
-        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) {
-            Glyph(icon, Modifier.size(22.dp), White)
-            Spacer(Modifier.width(9.dp))
-        }
-        Label(text, size, true, White)
+    Button(onClick=onClick, modifier=modifier.fillMaxWidth().heightIn(min=48.dp),
+        shape=RoundedCornerShape(14.dp), colors=ButtonDefaults.buttonColors(containerColor=color, contentColor=Color.White),
+        contentPadding=PaddingValues(horizontal=14.dp,vertical=8.dp)) {
+        if(icon!=null){ Glyph(icon,Modifier.size(22.dp),Color.White);Spacer(Modifier.width(8.dp)) }
+        Text(text, fontSize=size.sp, fontWeight=FontWeight.Bold, textAlign=TextAlign.Center)
     }
 }
 
 @Composable
 private fun Safety(read: Boolean, onRead: () -> Unit, openMap: () -> Unit,
-                   message: String, onMessage: (String) -> Unit, sent: String, onSend: () -> Unit) =
-    Page("Моя безопасность") {
-        Panel(Modifier.height(158.dp), Color(0xFFFFE2DE), border = Color(0xFFF1B6B1)) {
-            Column(Modifier.fillMaxSize().padding(14.dp)) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.Top) {
+                   message: String, onMessage: (String) -> Unit, sent: String, onSend: () -> Unit, openDemo: () -> Unit) =
+    Page("Моя безопасность", false, "Учебный режим · не реальное оповещение") {
+        Action("Пульт диспетчера и телефон жителя", Modifier.heightIn(min=52.dp), openDemo)
+        Spacer(Modifier.height(12.dp))
+        Panel(Modifier.heightIn(min=158.dp), Color(0xFFFFE2DE), border = Color(0xFFF1B6B1)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     Glyph("alarm", Modifier.padding(top = 7.dp).size(43.dp), Red)
                     Column(Modifier.weight(1f).padding(start = 12.dp, top = 2.dp)) {
                         Label("Учебное оповещение", 15, true, Red)
@@ -428,7 +500,7 @@ private fun Safety(read: Boolean, onRead: () -> Unit, openMap: () -> Unit,
                     }
                     Label("14:26", 12, color = Muted)
                 }
-                Action(if (read) "Прочитано" else "Я прочитал(а)", Modifier.height(37.dp), onRead, Red)
+                Action(if (read) "Прочитано" else "Я прочитал(а)", Modifier.heightIn(min=48.dp), onRead, Red)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -462,7 +534,7 @@ private fun Safety(read: Boolean, onRead: () -> Unit, openMap: () -> Unit,
                             }
                         })
                     Spacer(Modifier.width(7.dp))
-                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(Color(0xFF358B4C))
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(Color(0xFF358B4C))
                         .clickable(role = Role.Button, onClickLabel = "Отправить", onClick = onSend),
                         contentAlignment = Alignment.Center) { Glyph("send", Modifier.size(20.dp), White) }
                 }
@@ -520,3 +592,4 @@ private fun MapPage(house: Int, select: (Int) -> Unit, detail: (String) -> Unit)
     Action("Сообщить о запахе или золе", Modifier.height(45.dp),
         { detail("Сообщить о запахе или золе") }, icon = "leaf")
 }
+

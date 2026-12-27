@@ -39,6 +39,8 @@ class EcoActivity : ComponentActivity() {
             setContent {
                 ApprovedDesign(openControls = { finish() }, openStations = {
                     startActivity(Intent(this, EcoActivity::class.java).putExtra("stationGuide", true))
+                }, openDemo = {
+                    startActivity(Intent(this, EcoActivity::class.java).putExtra("visualDemo", true))
                 })
             }
             return
@@ -100,3 +102,4 @@ class EcoActivity : ComponentActivity() {
         super.onDestroy()
     }
 }
+

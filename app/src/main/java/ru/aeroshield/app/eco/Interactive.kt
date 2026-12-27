@@ -74,22 +74,28 @@ internal class Ledger(context:Context) {
 private val materials=linkedMapOf("Крышки" to listOf("шт."),"ПЭТ-бутылки" to listOf("0,33 л","0,5 л","1 л","1,5 л","2 л","5 л"),"Бумага" to listOf("кг","листы A4"),"Батарейки" to listOf("AA","AAA","Крона","Другие"))
 private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd('0').trimEnd(',')
 @Composable private fun Counter(ledger:Ledger,category:String,item:String){
- var input by rememberSaveable(category,item){mutableStateOf("0")}
- val amount=input.replace(',','.').toDoubleOrNull()?.takeIf{it.isFinite()&&it>=0&&it<=100000&&(item=="кг"||it%1==0.0)}
  val total=ledger.total(category,item)
+ var input by rememberSaveable(category,item){mutableStateOf(fmt(total))}
+ var saved by rememberSaveable(category,item){mutableStateOf(false)}
+ val amount=input.replace(',','.').toDoubleOrNull()?.takeIf{it.isFinite()&&it>=0&&it<=100000&&(item=="кг"||it%1==0.0)}
+ fun update(n:Double){input=fmt(n.coerceIn(0.0,100000.0));saved=false}
  Panel {
- Row(Modifier.padding(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
- Glyph(when(category){"ПЭТ-бутылки"->"bottle";"Бумага"->"paper";"Батарейки"->"battery";else->"leaf"},Modifier.size(28.dp))
- Column(Modifier.weight(1f).padding(horizontal=6.dp)){Label(item,16,true);Label("Сдано: "+fmt(total),12)}
- TextButton(enabled=total>=1,onClick={ledger.change(category,item,-1.0)}){Text("−")}
- OutlinedTextField(input,{input=it.take(10)},modifier=Modifier.width(75.dp),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
- TextButton(onClick={ledger.change(category,item,1.0)}){Text("+")}
+  Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+   Label(item,18,true)
+   Label("Сохранено: "+fmt(total),14,color=Forest)
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+    FilledTonalButton(onClick={update((amount?:total)-1)},enabled=(amount?:total)>0,modifier=Modifier.size(48.dp),contentPadding=PaddingValues(0.dp)){Text("−")}
+    OutlinedTextField(input,{input=it.take(10);saved=false},modifier=Modifier.weight(1f),label={Text("Количество")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=if(item=="кг")KeyboardType.Decimal else KeyboardType.Number),isError=amount==null)
+    FilledTonalButton(onClick={update((amount?:total)+1)},enabled=(amount?:total)<100000,modifier=Modifier.size(48.dp),contentPadding=PaddingValues(0.dp)){Text("+")}
+   }
+   Button(onClick={amount?.let{ledger.change(category,item,it-total);input=fmt(it);saved=true}},enabled=amount!=null&&amount!=total,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Сохранить количество")}
+   if(saved) Label("Количество сохранено",14,true,Forest)
+   if(amount==null) Label("Введите неотрицательное количество до 100 000.",13,color=androidx.compose.ui.graphics.Color(0xFFB91F20))
+  }
  }
- }
- Action("Сохранить количество",Modifier.height(42.dp),{amount?.takeIf{it>0}?.let{ledger.change(category,item,it);input="0"}})
  if(category=="Бумага"){
  val savedKg=ledger.total("Бумага","кг")+ledger.total("Бумага","листы A4")*0.0049896
- val pendingKg=(amount?:0.0)*(if(item=="кг")1.0 else 0.0049896)
+ val pendingKg=((amount?:total)-total)*(if(item=="кг")1.0 else 0.0049896)
  PaperImpact(savedKg,pendingKg)
  }
 }
@@ -108,8 +114,23 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
 
  Panel {
  Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
- Label("Учёт ПЭТ-бутылок",22,true)
- Label("Всего: "+count+" шт. · объём "+fmt(capacity)+" л",16,true,Forest)
+ Label("Количество по объёмам",20,true)
+ Label("Всего: "+count+" шт.",30,true,Forest)
+ Label("Суммарная вместимость: "+fmt(capacity)+" л",14)
+ Label("Объём бутылки          Количество",15,true)
+ HorizontalDivider()
+ sizes.forEachIndexed{i,item->
+ Row(Modifier.fillMaxWidth().heightIn(min=66.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+ BottleArt(i,Modifier.width(32.dp).height(58.dp))
+ Label(item,15,true,modifier=Modifier.weight(1f).padding(start=4.dp))
+ FilledTonalButton(onClick={set(i,((values[i].toIntOrNull()?:0)-1).coerceAtLeast(0).toString())},enabled=(values[i].toIntOrNull()?:0)>0,modifier=Modifier.size(48.dp),contentPadding=PaddingValues(0.dp)){Text("−")}
+ OutlinedTextField(values[i],{v->if(v.length<=6&&v.all{it.isDigit()})set(i,v)},modifier=Modifier.width(76.dp).padding(horizontal=3.dp),singleLine=true,textStyle=MaterialTheme.typography.bodyMedium.copy(textAlign=androidx.compose.ui.text.style.TextAlign.Center),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=values[i].toIntOrNull()?.let{it in 0..100000}!=true)
+ FilledTonalButton(onClick={set(i,((values[i].toIntOrNull()?:0)+1).coerceAtMost(100000).toString())},modifier=Modifier.size(48.dp),contentPadding=PaddingValues(0.dp)){Text("+")}
+ }
+ if(i<sizes.lastIndex)HorizontalDivider()
+ }
+ Button(onClick={ledger.changeBatch("ПЭТ-бутылки",sizes.mapIndexed{i,item->item to (values[i].toInt().toDouble()-ledger.total("ПЭТ-бутылки",item))}.toMap());saved=true},enabled=valid,modifier=Modifier.fillMaxWidth().height(48.dp)){Text("Сохранить всю таблицу")}
+ Label(if(saved)"Количество сохранено" else "Сохранено: "+fmt(ledger.total("ПЭТ-бутылки"))+" шт.",14,color=Forest)
  Panel(color=Mint){
  Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
  Label("Пластик для 3D-печати",20,true)
@@ -118,20 +139,6 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
  Label("Расчётная модель: 12 / 18 / 28 / 35 / 45 / 95 г на бутылку, выход 90%. Это условные коэффициенты, не результаты взвешивания.",13)
  }
  }
- Label("Объём / количество",16)
- HorizontalDivider()
- sizes.forEachIndexed{i,item->
- Row(Modifier.fillMaxWidth().heightIn(min=66.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
- BottleArt(i,Modifier.width(32.dp).height(58.dp))
- Label(item,15,true,modifier=Modifier.weight(1f).padding(start=4.dp))
- FilledTonalButton(onClick={set(i,((values[i].toIntOrNull()?:0)-1).coerceAtLeast(0).toString())},enabled=(values[i].toIntOrNull()?:0)>0,modifier=Modifier.size(44.dp),contentPadding=PaddingValues(0.dp)){Text("−")}
- OutlinedTextField(values[i],{v->if(v.length<=6&&v.all{it.isDigit()})set(i,v)},modifier=Modifier.width(72.dp).padding(horizontal=3.dp),singleLine=true,textStyle=MaterialTheme.typography.bodyMedium.copy(textAlign=androidx.compose.ui.text.style.TextAlign.Center),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=values[i].toIntOrNull()?.let{it in 0..100000}!=true)
- FilledTonalButton(onClick={set(i,((values[i].toIntOrNull()?:0)+1).coerceAtMost(100000).toString())},modifier=Modifier.size(44.dp),contentPadding=PaddingValues(0.dp)){Text("+")}
- }
- if(i<sizes.lastIndex)HorizontalDivider()
- }
- Button(onClick={ledger.changeBatch("ПЭТ-бутылки",sizes.mapIndexed{i,item->item to (values[i].toInt().toDouble()-ledger.total("ПЭТ-бутылки",item))}.toMap());saved=true},enabled=valid,modifier=Modifier.fillMaxWidth().height(48.dp)){Text("Сохранить всю таблицу")}
- Label(if(saved)"Количество сохранено" else "Сохранено: "+fmt(ledger.total("ПЭТ-бутылки"))+" шт.",14,color=Forest)
  Label("Как бутылки превращаются в филамент",20,true)
  Label("ПЭТ сортируют, очищают, отделяют крышки и этикетки, измельчают и сушат. Подготовленный полимер перерабатывают экструзией в нить для совместимых 3D-принтеров. Контроль влажности, диаметра и свойств материала необходим для стабильной печати.",16)
  SourceLink("https://pmc.ncbi.nlm.nih.gov/articles/PMC9783658/","Научное исследование · Polymers, 2022")
@@ -169,7 +176,7 @@ private const val TREES_PER_KG=17.0/907.18474
  Label("Всего макулатуры: "+fmt(kg)+" кг",17,true)
  LinearProgressIndicator(progress={ (equivalent%1.0).toFloat() },modifier=Modifier.fillMaxWidth(),color=Forest,trackColor=Paper)
  Label("До следующего целого дерева: "+fmt((kotlin.math.floor(equivalent)+1-equivalent)/TREES_PER_KG)+" кг",15)
- if(pendingKg>0)Label("После сохранения: ≈ "+fmt((kg+pendingKg)*TREES_PER_KG)+" дерева",18,true,Forest)
+ if(pendingKg!=0.0)Label("После сохранения: ≈ "+fmt((kg+pendingKg)*TREES_PER_KG)+" дерева",18,true,Forest)
  Label("Оценка: 17 деревьев на американскую тонну бумаги (907,18 кг); лист A4 80 г/м² — 4,99 г. Реальный эффект зависит от сорта бумаги и переработки.",13)
  SourceLink("https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=30006ADQ.TXT","Методика · US EPA")
  }
@@ -204,11 +211,11 @@ private fun MapLink(query: String, label: String = "Открыть карту") 
  detail in materials->{
  if(detail=="Крышки") Box(Modifier.fillMaxWidth(),contentAlignment=androidx.compose.ui.Alignment.Center){Illustration("jar",Modifier.size(210.dp))}
  else if(detail!="ПЭТ-бутылки") MaterialArt(detail,Modifier.fillMaxWidth().height(165.dp))
- Label("Укажите количество сданного вторсырья",15)
+ if(detail!="ПЭТ-бутылки") Label("Укажите итоговое количество сданного вторсырья",15)
  if(detail=="Бумага"){
  var unit by rememberSaveable{mutableStateOf("кг")}
  Row{listOf("кг","листы A4").forEach{u->FilterChip(selected=unit==u,onClick={unit=u},label={Text(u)},modifier=Modifier.padding(end=8.dp))}}
- Counter(ledger,detail,unit)
+ key(unit){Counter(ledger,detail,unit)}
 
  }else if(detail=="ПЭТ-бутылки") BottleTable(ledger) else materials.getValue(detail).forEach{Counter(ledger,detail,it)}
  Label("Личный учёт, не подтверждение переработки.",12)
@@ -334,3 +341,4 @@ private data class PlanRoom(val name:String,val sensor:String,val x:Float,val y:
  }
  Label("● Датчики   ·   Голубые линии — окна   ·   Проёмы — двери",13)
 }
+

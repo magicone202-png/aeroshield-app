@@ -21,8 +21,8 @@ android {
         applicationId 'ru.aeroshield.app'
         minSdk 26
         targetSdk 34
-        versionCode 19
-        versionName '1.18-preview'
+        versionCode 20
+        versionName '1.19-contest'
     }
     buildTypes {
         release { minifyEnabled false }
@@ -41,3 +41,4 @@ dependencies {
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.compose.material:material-icons-core'
 }
+

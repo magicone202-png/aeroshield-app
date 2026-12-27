@@ -59,10 +59,11 @@ private val warningSteps=listOf(
  var ack by rememberSaveable{mutableStateOf(false)}
  var all by rememberSaveable{mutableStateOf(false)}
  var log by rememberSaveable{mutableStateOf("")}
+ var residentView by rememberSaveable{mutableStateOf(false)}
  MaterialTheme(colorScheme=lightColorScheme(primary=Forest,background=Paper)){
  Column(Modifier.fillMaxSize().background(Paper).verticalScroll(rememberScrollState()).padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
  Row(verticalAlignment=Alignment.CenterVertically){Glyph("logo",Modifier.size(38.dp));Label("Пульт диспетчера",24,true,modifier=Modifier.weight(1f));TextButton(onClick=exit){Text("Назад")}}
- Label("Учебный режим · локальная демонстрация",14)
+ Label("Учебный режим · локальная демонстрация на одном устройстве",14)
  BoxWithConstraints(Modifier.fillMaxWidth()){
  val wide=maxWidth>=650.dp
  val controls: @Composable ()->Unit = {
@@ -73,9 +74,9 @@ private val warningSteps=listOf(
  if(!all){var expanded by remember{mutableStateOf(false)};Box{OutlinedButton(onClick={expanded=true},enabled=!active){Text("Квартира "+apartment+" ▾")};DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){(1..12).forEach{n->DropdownMenuItem(text={Text("Квартира "+n)},onClick={apartment=n;expanded=false})}}}}
  warningTitles.forEachIndexed{i,t->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(kind==i,{kind=i},enabled=!active);Label(t,16)}}
  Action(if(active)"Завершить тест" else "Тестовая тревога",Modifier.height(48.dp),{
- if(active){active=false;log="Отбой · "+log}else{active=true;ack=false;log="Тест · "+warningTitles[kind]+" · "+if(all)"все дома" else "дом "+house+" · кв. "+apartment}
+ if(active){active=false;log="Отбой · "+log}else{active=true;ack=false;residentView=true;log="Тест · "+warningTitles[kind]+" · "+if(all)"все условные дома" else "дом "+house+" · кв. "+apartment}
  },Color(0xFFB53E38))
- Label(if(ack)"Получение подтверждено" else if(active)"Ожидается подтверждение" else "Тревог нет",14,true)
+ Label(if(!active)"Тревог нет" else if(ack)"Получено подтверждение одного жителя" else "Ожидается подтверждение",14,true)
  Label("Журнал: "+log,13)
  }
  }
@@ -88,14 +89,23 @@ private val warningSteps=listOf(
  Panel(color=accent,border=accent){Box(Modifier.padding(12.dp)){Label(warningTitles[kind],23,true,Color.White)}}
  WarningArt(kind,Modifier.fillMaxWidth().aspectRatio(if(kind==2) 1.36f else 1.79f))
  Panel { Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) { Label(if(kind==2)"Проверка системы оповещения" else "Ваши действия:",20,true); warningSteps[kind].forEach{Label("✓  "+it,16)} } }
- Action(if(ack)"Получение подтверждено" else "Подтвердить получение",Modifier.height(48.dp),{ack=true})
+ Button(onClick={ack=true},enabled=!ack,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(if(ack)"Получение подтверждено" else "Подтвердить получение")}
  }else Label("Учебных тревог нет",16)
  ApartmentList(house)
  }
  }
  if(wide)Row(horizontalArrangement=Arrangement.spacedBy(14.dp)){Column(Modifier.weight(1f)){controls()};Column(Modifier.weight(1f)){resident()}}
- else Column(verticalArrangement=Arrangement.spacedBy(16.dp)){controls();resident()}
+ else Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+  if(!residentView) Button(onClick={residentView=false},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text("Диспетчер")}
+  else OutlinedButton(onClick={residentView=false},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text("Диспетчер")}
+  if(residentView) Button(onClick={residentView=true},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text("Житель")}
+  else OutlinedButton(onClick={residentView=true},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text("Житель")}
+ }
+ if(residentView) resident() else controls()
+ }
  }
  }
  }
 }
+

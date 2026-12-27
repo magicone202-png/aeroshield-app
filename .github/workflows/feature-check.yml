@@ -21,12 +21,13 @@ jobs:
       - run: gradle assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: AeroShield-GO-1.18-apk
+          name: AeroShield-GO-1.19-apk
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Publish test APK
         if: github.ref == 'refs/heads/feature/visual-match'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk AeroShield-GO-1.18-preview.apk
-          gh release create "v1.18-preview-${GITHUB_RUN_NUMBER}" AeroShield-GO-1.18-preview.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "АэроЩит-ГО 1.18 — тестовая сборка" --notes "В «Советнике» добавлен офлайн-справочник на 24 станции с учебными показателями, поиском и графиками."
+          cp app/build/outputs/apk/debug/app-debug.apk AeroShield-GO-1.19-contest.apk
+          gh release create "v1.19-contest-${GITHUB_RUN_NUMBER}" AeroShield-GO-1.19-contest.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "АэроЩит-ГО 1.19 — конкурсная сборка" --notes "Конкурсный интерфейс: приборная панель, двухколоночная адаптация, эковклад, вкладки погоды и водоёмов, доступ к учебному пульту. Данные демо подписаны."
+
