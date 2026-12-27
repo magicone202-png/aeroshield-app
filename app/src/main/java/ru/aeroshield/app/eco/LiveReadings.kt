@@ -14,7 +14,7 @@ import ru.aeroshield.app.Hub
 internal fun LiveReadings(openControls: () -> Unit) {
     val state by produceState(initialValue = JSONObject()) {
         while (true) {
-            value = JSONObject(Hub.toJson())
+            value = runCatching { JSONObject(Hub.toJson()) }.getOrElse { JSONObject() }
             delay(1000)
         }
     }
@@ -38,11 +38,17 @@ internal fun LiveReadings(openControls: () -> Unit) {
                     Triple("pm10", "PM10", "мкг/м³")
                 )) {
                     val measurement = state.optDouble(key, Double.NaN)
-                    val value = if (connected && measurement.isFinite()) "$measurement $unit" else "Нет данных"
+                    val value = if (connected && measurement.isFinite() && measurement >= 0) "$measurement $unit" else "Нет данных"
                     Label("$title · $value", 15)
                 }
+                Label("Клапан · " + if (connected) state.optString("valve","Нет данных") else "Нет данных", 15)
+                Label("Фильтр · " + if (connected) state.optString("filter","Нет данных") else "Нет данных", 15)
+                val resource=state.optInt("resource",-1)
+                Label("Ресурс фильтра · " + if(connected && resource in 0..100) "$resource%" else "Нет данных",15)
             }
         }
+        if (state.optString("ble") == "error") Label(state.optString("bleErr","Ошибка Bluetooth"),14,color=androidx.compose.ui.graphics.Color(0xFFB91F20))
         TextButton(onClick = openControls) { Text("Перейти к подключению прибора") }
     }
 }
+

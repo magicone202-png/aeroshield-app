@@ -22,3 +22,30 @@ for(let kind=0;kind<3;kind++){
 ctx.demoAlarm=null;
 assert(ctx.demoResident().includes('Тестовых тревог нет'));
 console.log('Three demo screen scenarios passed');
+
+
+function block(start,end) {
+  const pos=script.indexOf(start),stop=script.indexOf(end,pos+start.length);
+  assert(pos>=0&&stop>pos,start);
+  vm.runInContext(script.slice(pos,stop),ctx);
+}
+block('function validAlarm(', 'function pollStation(');
+block('function alarmNow(', 'function overHtml(');
+block('function validWeather(', 'function loadWeather(');
+assert(ctx.validAlarm({on:true,kind:2,seq:42,ack:0}));
+assert(!ctx.validAlarm({on:true,kind:9,seq:42,ack:0}));
+assert(!ctx.validStation({co:10,alarm:{on:true,kind:1,seq:5,ack:0}}));
+assert(!ctx.validWeather({temperature_2m:1}));
+let fullWeather={temperature_2m:1,relative_humidity_2m:80,apparent_temperature:-1,precipitation:0,weather_code:3,wind_speed_10m:1,wind_direction_10m:90,surface_pressure:1000};
+assert(ctx.validWeather(fullWeather));
+ctx.NATIVE=true;ctx.N={watching:true,linkOk:false,alarmOn:true,kind:1,seq:42,ack:0};
+ctx.R={on:false,kind:0,seq:41,ack:0,_ok:Date.now()};
+let latest=ctx.alarmNow();
+assert(latest.on&&latest.lost&&latest.seq===42);
+assert(ctx.overHtml(latest).includes('отбой не подтверждён'));
+assert(ctx.overHtml(latest).includes('disabled'));
+assert(ctx.overHtml({on:true,kind:99,ack:0})==='');
+assert(ctx.overHtml({kind:1,ack:2}).includes('Подтвердите получение'));
+assert(!ctx.overHtml({kind:1,ack:2}).includes('Пройдите в укрытие'));
+assert(ctx.overHtml({kind:2,ack:0,pending:true}).includes('Отправка ответа'));
+console.log('Invalid payload, stale alarm, acknowledgement labels and weather validation passed');

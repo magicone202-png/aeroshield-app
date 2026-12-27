@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="ui-version" content="14">
+<meta name="ui-version" content="15">
 <!-- AEROSHIELD_UI: этот файл приложение скачивает с GitHub как обновление экранов -->
 <title>АэроЩит-ГО</title>
 <style>
@@ -155,27 +155,40 @@ function vib(ms){if(NATIVE)Android.vibrate(ms);else try{navigator.vibrate(ms)}ca
 
 /* ===== Данные ===== */
 var S=null, R=null, N={}, prevS=null, alerts=[], pick=-1, busy=false, cfgOpen=false, lastRing=0;
+var stationPolling=false,resPolling=false,configGeneration=0,ackSending=false;
+function validAlarm(j){
+  return !!j&&(j.on===true||j.on===false||j.on===0||j.on===1)&&(!j.on||(Number.isInteger(j.kind)&&j.kind>=0&&j.kind<KINDS.length&&[0,1,2].includes(j.ack)&&Number.isFinite(j.seq)));
+}
+function validStation(j){
+  return !!j&&validAlarm(j.alarm)&&Number.isFinite(j.co)&&Number.isFinite(j.danger)&&j.danger>0&&[0,1,2].includes(j.lvl)&&Array.isArray(j.ev);
+}
 function pollStation(){
-  if(!KS){login(CFG.pinS).then(function(k){if(k){KS=k;ls('kS',k)}});return}
-  req('GET','/api/state',{k:KS}).then(function(r){
-    if(r.code==401){KS='';return}
-    if(r.code==200&&r.json){detect(r.json);S=r.json;S._ok=Date.now()}
+  if(stationPolling)return;
+  stationPolling=true;var gen=configGeneration;
+  var p=KS?req('GET','/api/state',{k:KS}).then(function(r){
+    if(gen!==configGeneration)return;
+    if(r.code==401){KS='';ls('kS','');if(S)S._lost=true;return}
+    if(r.code==200&&validStation(r.json)){detect(r.json);S=r.json;S._ok=Date.now();S._lost=false}
     else if(S)S._lost=true;
-  });
+  }):login(CFG.pinS).then(function(k){if(gen===configGeneration&&k){KS=k;ls('kS',k)}});
+  p.catch(function(){if(gen===configGeneration&&S)S._lost=true}).finally(function(){stationPolling=false});
 }
 function pollRes(){
-  if(!KR){login(CFG.pinR).then(function(k){if(k){KR=k;ls('kR',k)}});return}
-  req('GET','/api/rstate',{k:KR}).then(function(r){
-    if(r.code==401){KR='';return}
-    if(r.code==200&&r.json){R=r.json;R._ok=Date.now()} else if(R)R._lost=true;
-  });
+  if(resPolling)return;
+  resPolling=true;var gen=configGeneration;
+  var p=KR?req('GET','/api/rstate',{k:KR}).then(function(r){
+    if(gen!==configGeneration)return;
+    if(r.code==401){KR='';ls('kR','');if(R)R._lost=true;return}
+    if(r.code==200&&validAlarm(r.json)){R=r.json;R._ok=Date.now();R._lost=false}else if(R)R._lost=true;
+  }):login(CFG.pinR).then(function(k){if(gen===configGeneration&&k){KR=k;ls('kR',k)}});
+  p.catch(function(){if(gen===configGeneration&&R)R._lost=true}).finally(function(){resPolling=false});
 }
 function detect(s){
   var p=prevS;prevS=s;if(!p)return;
   function a(x,l){alerts.unshift({t:Date.now(),x:x,l:l});if(alerts.length>6)alerts.pop();beep(l==2?4:2,l==2?988:784);vib(300)}
   if(s.lvl==2&&p.lvl<2)a('Опасный уровень CO: '+s.co.toFixed(0)+' ppm',2);
   if(s.lvl<2&&p.lvl==2)a('CO снизился до '+s.co.toFixed(0)+' ppm',0);
-  if(s.alarm.on&&s.alarm.ack==1&&p.alarm.ack!=1)a('Житель в укрытии',0);
+  if(s.alarm.on&&s.alarm.ack==1&&(p.alarm.ack!=1||p.alarm.seq!==s.alarm.seq))a(s.alarm.kind===0?'Житель в укрытии':'Житель подтвердил получение',0);
   if(s.alarm.on&&s.alarm.ack==2&&p.alarm.ack!=2)a('Житель прочитал тревогу',1);
   if(s.alarm.on&&s.alarm.noAns&&!p.alarm.noAns)a('Житель не ответил 3 минуты',2);
   if(p.resOn&&!s.resOn)a('Телефон жителя пропал из сети',1);
@@ -240,7 +253,7 @@ function dispatchSensors(){
 }
 function stationHtml(compact){
   var intro='<h1 class="dispatch-head">Пульт диспетчера</h1><p class="mut" style="margin:0">АэроЩит-ГО · Шатура</p>';
-  var stale=!S||Date.now()-S._ok>6000;
+  var stale=!S||S._lost||Date.now()-S._ok>6000;
   intro+='<div class="row"><span class="chip '+(stale?'off':'on')+'"><i></i>'+(stale?'Нет связи с пультом':'Пульт на связи')+'</span></div>';
   if(!compact){
     intro+='<nav class="dispatch-nav" aria-label="Пульт диспетчера">'+[['map','Карта домов'],['sensors','Квартиры и датчики'],['alerts','Оповещения']].map(function(t){
@@ -253,7 +266,7 @@ function stationHtml(compact){
   var s=S,a=s.alarm,h=intro;
   if(alerts.length)h+='<section class="card" style="border-color:var(--sig)"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Уведомления</h2><button class="btn gh" style="min-height:34px;padding:6px 10px" data-a="dismiss">Скрыть</button></div><div class="ev" style="margin-top:8px">'+alerts.map(function(x){return '<div><span class="t num">'+new Date(x.t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+'</span><span class="l'+x.l+'" style="font-weight:600">'+esc(x.x)+'</span></div>'}).join('')+'</div></section>';
   if(a.on){
-    var ack=a.ack==1?['✅','Житель в укрытии',hm(a.ackAt)]:a.ack==2?['👁','Житель прочитал тревогу',hm(a.ackAt)]:['⏳',a.noAns?'Житель не отвечает — позвоните ему':'Ждём ответа жителя',dur(a.sec)];
+    var ack=a.ack==1?['✅',a.kind===0?'Житель в укрытии':'Получение подтверждено',hm(a.ackAt)]:a.ack==2?['👁','Житель прочитал тревогу',hm(a.ackAt)]:['⏳',a.noAns?'Житель не отвечает — позвоните ему':'Ждём ответа жителя',dur(a.sec)];
     h+='<section class="card alarm dispatch-alert"><span class="lbl">Дом 4 · квартира 07 · Тревога действует'+(a.at?' с '+hm(a.at):'')+'</span><h2 style="font-size:22px;margin:4px 0 0">'+KINDS[a.kind][0]+'</h2><div class="ackbox"><span style="font-size:22px">'+ack[0]+'</span><div><b>'+ack[1]+'</b><div style="font-size:13px;opacity:.85">'+ack[2]+'</div></div></div><button class="btn" style="width:100%;background:#fff;color:#8E0C20" data-a="clear"'+(stale?' disabled':'')+'>Дать отбой тревоги</button></section>';
   }else if(stale){
     h+='<section class="card"><h2>Оповещение жителей</h2><p>Ожидаем связь с пультом.</p></section>';
@@ -262,8 +275,8 @@ function stationHtml(compact){
   }else{
     h+='<section class="card"><h2>Оповещение жителей</h2><div class="kinds">'+KINDS.map(function(k,i){return '<button class="kind" data-k="'+i+'">'+k[0]+'<small>'+k[1]+'</small></button>'}).join('')+'</div></section>';
   }
-  var pct=Math.min(100,s.co/s.danger*100),col=['var(--ok)','var(--warn)','var(--bad)'][s.lvl];
-  h+='<section class="card"><span class="lbl">Угарный газ · прибор 1 (станция)</span><div style="display:flex;align-items:flex-end;gap:8px;margin-top:6px"><span class="big num l'+s.lvl+'">'+(stale||s.warm?'—':s.co.toFixed(1).replace('.',','))+'</span><span class="mut" style="padding-bottom:5px">ppm</span><b class="l'+s.lvl+'" style="margin-left:auto;padding-bottom:5px">'+['Норма','Повышено','Опасно'][s.lvl]+'</b></div>'+
+  var pct=stale||s.warm?0:Math.max(0,Math.min(100,s.co/s.danger*100)),col=['var(--ok)','var(--warn)','var(--bad)'][s.lvl];
+  h+='<section class="card"><span class="lbl">Угарный газ · прибор 1 (станция)</span><div style="display:flex;align-items:flex-end;gap:8px;margin-top:6px"><span class="big num l'+s.lvl+'">'+(stale||s.warm?'—':s.co.toFixed(1).replace('.',','))+'</span><span class="mut" style="padding-bottom:5px">ppm</span><b class="l'+s.lvl+'" style="margin-left:auto;padding-bottom:5px">'+(stale?'Нет актуального замера':s.warm?'Прогрев':['Норма','Повышено','Опасно'][s.lvl])+'</b></div>'+
      '<div style="height:6px;background:var(--line);border-radius:3px;margin:10px 0 4px;overflow:hidden"><i style="display:block;height:100%;width:'+pct+'%;background:'+col+'"></i></div>'+
      (s.sim?'<div class="row" style="margin-top:10px"><button class="btn gh" data-a="burst">Имитировать выброс</button></div>':'')+'</section>';
   if(!compact)h+='<section class="card dispatch-history"><h2>Журнал событий</h2><div class="ev">'+(s.ev.length?s.ev.slice(0,12).map(function(e){return '<div><span class="t num">'+hms(e)+'</span><span>'+esc(e.x)+'</span></div>'}).join(''):'<div>Событий пока нет</div>')+'</div></section>';
@@ -272,18 +285,19 @@ function stationHtml(compact){
 
 /* ===== Экран жителя ===== */
 function alarmNow(){ // тревога глазами жителя: из фоновой службы или из своего опроса
-  if(NATIVE&&N.watching&&N.linkOk)return {on:N.alarmOn,kind:N.kind,seq:N.seq,at:N.at,ack:N.ack};
-  return R;
+  if(NATIVE&&N.watching){var j={on:N.alarmOn,kind:N.kind,seq:N.seq,at:N.at,ack:N.ack,lost:!N.linkOk,pending:N.ackPending,error:N.ackError};return validAlarm(j)?j:null;}
+  return R&&validAlarm(R)?Object.assign({},R,{lost:!!R._lost||Date.now()-R._ok>6000,pending:ackSending}):null;
 }
 function overHtml(j){
-  var st=j.ack==1?'<div class="ackbox"><span style="font-size:22px">✅</span><b>'+ (j.kind===0?'Вы отметились: в укрытии':'Получение подтверждено')+'</b></div>':j.ack==2?'<div class="ackbox"><span style="font-size:22px">👁</span><b>Прочитано. Пройдите в укрытие и нажмите «Я в укрытии»</b></div>':'';
+  if(!j||!Number.isInteger(j.kind)||j.kind<0||j.kind>=KINDS.length)return '';
+  var st=j.ack==1?'<div class="ackbox"><span style="font-size:22px">✅</span><b>'+ (j.kind===0?'Вы отметились: в укрытии':'Получение подтверждено')+'</b></div>':j.ack==2?'<div class="ackbox"><span style="font-size:22px">👁</span><b>'+(j.kind===0?'Прочитано. Пройдите в укрытие и нажмите «Я в укрытии»':'Прочитано. Подтвердите получение')+'</b></div>':'';
   return '<div class="over">'+alertArt(j.kind)+'<div class="lbl">'+(j.test?'ТЕСТ · дом '+j.house:'Сигнал от диспетчера ГРЭС')+(j.at?' · '+hm(j.at):'')+'</div><h1>'+KINDS[j.kind][0]+'</h1><div style="font-size:16px">'+KINDS[j.kind][1]+'</div><ol>'+STEPS[j.kind].map(function(x){return '<li>'+x+'</li>'}).join('')+'</ol>'+st+
-    (j.ack!=1?'<button class="btn" style="background:#fff;color:#8E0C20" data-r="1">'+(j.kind===0?'Я в укрытии':'Подтверждаю получение')+'</button>':'')+(j.ack==0?'<button class="btn gh" style="color:#fff;border-color:rgba(255,255,255,.7)" data-r="2">Понятно</button>':'')+'<div class="num" style="opacity:.9">Экстренные службы: 112</div></div>';
+    (j.lost?'<p>Связь потеряна. Это последнее полученное оповещение, отбой не подтверждён.</p>':'')+(j.error?'<p>'+esc(j.error)+'</p>':'')+(j.pending?'<p>Отправка ответа…</p>':'')+(j.ack!=1?'<button '+(j.lost||j.pending?'disabled ':'')+'class="btn" style="background:#fff;color:#8E0C20" data-r="1">'+(j.kind===0?'Я в укрытии':'Подтверждаю получение')+'</button>':'')+(j.ack==0?'<button '+(j.lost||j.pending?'disabled ':'')+'class="btn gh" style="color:#fff;border-color:rgba(255,255,255,.7)" data-r="2">Понятно</button>':'')+'<div class="num" style="opacity:.9">Экстренные службы: 112</div></div>';
 }
 function resHtml(inPhone){
   var j=alarmNow(),h='';
-  var link=NATIVE&&N.watching?N.linkOk:(R&&Date.now()-R._ok<6000);
-  h+='<section class="card" style="text-align:center;padding:22px 14px"><div style="font-size:42px">'+(j&&j.on?'🔴':link?'🟢':'⚪')+'</div><h2 style="font-size:20px;margin:6px 0">'+(j&&j.on?KINDS[j.kind][0]:link?'Тревог нет':'Нет связи с пультом')+'</h2><div class="mut">'+(j&&j.on&&j.ack==1?'Вы отметились в укрытии. Ждите сигнала отбоя.':link?'Связь с пультом станции есть.':'Подключите телефон к Wi‑Fi станции (точка «iPhone (Валерия)»).')+'</div></section>';
+  var link=NATIVE&&N.watching?N.linkOk:(R&&!R._lost&&Date.now()-R._ok<6000);
+  h+='<section class="card" style="text-align:center;padding:22px 14px"><div style="font-size:42px">'+(j&&j.on?'🔴':link?'🟢':'⚪')+'</div><h2 style="font-size:20px;margin:6px 0">'+(j&&j.on?KINDS[j.kind][0]:link?'Тревог нет':'Нет связи с пультом')+'</h2><div class="mut">'+(j&&j.on&&j.ack==1?(j.kind===0?'Вы отметились в укрытии. Ждите сигнала отбоя.':'Получение подтверждено. Ждите официальных указаний.'):link?'Связь с пультом станции есть.':'Подключите телефон к Wi‑Fi станции (точка «iPhone (Валерия)»).')+'</div></section>';
   if(!inPhone){
     h+=wxHtml();
     var w=N.watching;
@@ -345,13 +359,19 @@ document.addEventListener('click',function(e){
   if(TAB==='station'&&d.d){dispatchTab=d.d;pick=-1;draw();return}
   if(TAB==='station'&&d.house){dispatchHouse=Number(d.house);draw();return}
   if(d.t){if(d.t==='station'&&TAB!=='station'){dispatchTab='map';dispatchHouse=4}TAB=d.t;ls('tab',TAB);cfgOpen=false;pick=-1;draw();return}
-  if(d.k!=null&&TAB!=='res'&&S&&Date.now()-S._ok<=6000){pick=+d.k;draw();return}
+  if(d.k!=null&&TAB==='station'&&S&&!S._lost&&Date.now()-S._ok<=6000){pick=+d.k;draw();return}
   if(d.r){
     var st=+d.r;
     if(TAB==='demo'){if(demoAlarm){demoAlarm.ack=st;demoLog.unshift('Дом '+demoAlarm.house+': подтверждение');draw()}return;}
-    if(NATIVE&&N.watching)Android.ack(st);
-    else req('POST','/api/ack',{k:KR,st:st,seq:(R||{}).seq||0});
-    if(R)R.ack=st; N.ack=st; toast('Ответ отправлен на пульт станции'); draw(); return;
+    var alarm=alarmNow();
+    if(!alarm||!alarm.on||alarm.lost||alarm.pending||alarm.ack===1||![1,2].includes(st))return;
+    if(NATIVE&&N.watching){Android.ack(st);toast('Отправка ответа…');return}
+    ackSending=true;draw();
+    req('POST','/api/ack',{k:KR,st:st,seq:alarm.seq}).then(function(r){
+      if(r.code>=200&&r.code<300){toast('Ответ принят, ожидаем обновления статуса');pollRes()}
+      else toast('Ответ не подтверждён пультом. Повторите.');
+    }).catch(function(){toast('Не удалось отправить ответ')}).finally(function(){ackSending=false;draw()});
+    return;
   }
   var a=d.a;
   if(TAB==='demo'&&a&&a.indexOf('demoStart')===0){var h=Number($('demoHouse').value);if(!Number.isInteger(h)||h<1||h>99999){toast('Введите номер дома');return}demoHouse=h;demoAlarm={on:true,kind:Number(a.slice(-1)),house:h,test:true,ack:0,at:Date.now()/1000};demoLog.unshift('Тест: дом '+h+' · '+KINDS[demoAlarm.kind][0]);draw();return}
@@ -374,7 +394,7 @@ document.addEventListener('click',function(e){
   if(busy)return;
   var map={send:['/api/alarm',{kind:pick},'Тревога отправлена'],clear:['/api/clear',{},'Отбой отправлен'],burst:['/api/burst',{},'Имитация выброса']};
   var m=map[a];if(!m)return;
-  if(TAB==='res'||!KS||!S||Date.now()-S._ok>6000){toast('Нет актуальной связи с пультом');return}
+  if(TAB!=='station'||!KS||!S||S._lost||Date.now()-S._ok>6000){toast('Нет актуальной связи с пультом');return}
   if(a==='send'&&(pick<0||S.alarm.on))return;
   m[1].k=KS;busy=true;
   req('POST',m[0],m[1]).then(function(r){busy=false;pick=-1;toast(r.code==200?m[2]:'Нет связи с прибором 1');tick()});
@@ -382,37 +402,40 @@ document.addEventListener('click',function(e){
 document.addEventListener('submit',function(e){
   e.preventDefault();var f=new FormData(e.target);
   CFG.base=String(f.get('base')||'').trim().replace(/\/+$/,'');CFG.pinS=String(f.get('pinS')||'').trim();CFG.pinR=String(f.get('pinR')||'').trim();
-  ls('base',CFG.base);ls('pinS',CFG.pinS);ls('pinR',CFG.pinR);KS=KR='';ls('kS','');ls('kR','');S=R=null;prevS=null;cfgOpen=false;toast('Сохранено');draw();
+  ls('base',CFG.base);ls('pinS',CFG.pinS);ls('pinR',CFG.pinR);configGeneration++;if(NATIVE&&N.watching)Android.stopWatch();KS=KR='';ls('kS','');ls('kR','');S=R=null;prevS=null;cfgOpen=false;toast('Сохранено');draw();
 });
+window.showResidentAlarm=function(){TAB="res";ls("tab",TAB);cfgOpen=false;pick=-1;slideN=-1;drawIntro();N=nat();draw()};
 window.onBack=function(){if(slideN>0){slideN--;drawIntro();return true}if(slideN==0){slideN=-1;ls('intro','4');drawIntro();return true}if(cfgOpen){cfgOpen=false;draw();return true}if(pick>=0){pick=-1;draw();return true}return false};
 
 
 /* ===== Погода (Open-Meteo, без ключа) ===== */
 // Шатура и Шатурская ГРЭС
 var WX_LAT=55.578, WX_LON=39.545, GRES=[55.57936,39.56051], TOWN=[55.5777,39.5445];
-var WX=null; try{WX=JSON.parse(ls('wx')||'null')}catch(e){}
+var WX=null,wxFailed=false; try{WX=JSON.parse(ls('wx')||'null')}catch(e){}
 var WMO={0:'Ясно',1:'Преимущественно ясно',2:'Переменная облачность',3:'Пасмурно',45:'Туман',48:'Изморозь, туман',51:'Слабая морось',53:'Морось',55:'Сильная морось',56:'Ледяная морось',57:'Ледяная морось',61:'Небольшой дождь',63:'Дождь',65:'Сильный дождь',66:'Ледяной дождь',67:'Ледяной дождь',71:'Небольшой снег',73:'Снег',75:'Сильный снег',77:'Снежная крупа',80:'Ливень',81:'Ливень',82:'Сильный ливень',85:'Снегопад',86:'Сильный снегопад',95:'Гроза',96:'Гроза с градом',99:'Гроза с градом'};
 var WICO=function(c){return c==0||c==1?'☀️':c==2?'⛅':c==3?'☁️':c<50?'🌫️':c<70||(c>=80&&c<=82)?'🌧️':c<90?'🌨️':'⛈️'};
 function getUrl(url){return new Promise(function(res){var done=function(c,t){var j=null;try{j=JSON.parse(t)}catch(e){}res({code:c,json:j})};
   if(NATIVE){var id='w'+(++cbn);CB[id]=done;Android.http(id,'GET',url,'')}else fetch(url).then(function(r){return r.text().then(function(t){done(r.status,t)})}).catch(function(){done(0,'')})})}
+function validWeather(w){return !!w&&['temperature_2m','relative_humidity_2m','apparent_temperature','precipitation','weather_code','wind_speed_10m','wind_direction_10m','surface_pressure'].every(function(k){return Number.isFinite(w[k])});}
 function loadWeather(){
-  if(WX&&Date.now()-WX._at<10*60000)return;
+  if(validWeather(WX)&&Date.now()-WX._at<10*60000)return;
   getUrl('https://api.open-meteo.com/v1/forecast?latitude='+WX_LAT+'&longitude='+WX_LON+'&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure&wind_speed_unit=ms&timezone=Europe%2FMoscow').then(function(r){
-    if(r.code==200&&r.json&&r.json.current){WX=r.json.current;WX._at=Date.now();ls('wx',JSON.stringify(WX));draw()}
+    if(r.code==200&&r.json&&validWeather(r.json.current)){WX=r.json.current;WX._at=Date.now();wxFailed=false;ls('wx',JSON.stringify(WX));draw()}else{wxFailed=true;draw()}
   });
 }
 function bearing(a,b){var f1=a[0]*Math.PI/180,f2=b[0]*Math.PI/180,dl=(b[1]-a[1])*Math.PI/180;var y=Math.sin(dl)*Math.cos(f2),x=Math.cos(f1)*Math.sin(f2)-Math.sin(f1)*Math.cos(f2)*Math.cos(dl);return (Math.atan2(y,x)*180/Math.PI+360)%360}
 function dirName(d){return ['северный','северо-восточный','восточный','юго-восточный','южный','юго-западный','западный','северо-западный'][Math.round(d/45)%8]}
 function wxHtml(){
-  if(!WX)return '<section class="card"><h2>Погода в Шатуре</h2><div class="mut">Загружаю… Для погоды нужен интернет (точка доступа iPhone его раздаёт).</div></section>';
+  if(!validWeather(WX))return '<section class="card"><h2>Погода в Шатуре</h2><div class="mut">'+(wxFailed?'Нет данных: проверьте интернет.':'Загружаю… Для погоды нужен интернет.')+'</div></section>';
   var w=WX,to=(w.wind_direction_10m+180)%360,toTown=bearing(GRES,TOWN),diff=Math.abs(((to-toTown)+540)%360-180);
   var risk=diff<45&&w.wind_speed_10m>=1;
-  var age=Math.round((Date.now()-w._at)/60000);
+  var age=Math.max(0,Math.round((Date.now()-w._at)/60000));
+  if(!Number.isFinite(age)||age>30)return '<section class="card"><h2>Погода в Шатуре</h2><p>Нет актуального прогноза. Ожидаем интернет.</p></section>';
   return '<section class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Погода в Шатуре</h2><span class="mut" style="font-size:12px">'+(age<1?'только что':age+' мин назад')+'</span></div>'+
     '<div class="wx" style="margin-top:10px"><span style="font-size:42px">'+WICO(w.weather_code)+'</span><div><span class="t num">'+(w.temperature_2m>0?'+':'')+Math.round(w.temperature_2m)+'°</span><div class="mut">'+(WMO[w.weather_code]||'')+', ощущается '+Math.round(w.apparent_temperature)+'°</div></div></div>'+
     '<dl class="kv" style="margin-top:12px"><dt>Ветер</dt><dd><span class="arrow" style="transform:rotate('+to+'deg)">↑</span> '+w.wind_speed_10m.toFixed(1).replace('.',',')+' м/с, '+dirName(w.wind_direction_10m)+'</dd>'+
     '<dt>Влажность</dt><dd>'+Math.round(w.relative_humidity_2m)+'%</dd><dt>Давление</dt><dd>'+Math.round(w.surface_pressure*0.750062)+' мм рт. ст.</dd><dt>Осадки</dt><dd>'+(w.precipitation>0?w.precipitation+' мм':'нет')+'</dd></dl>'+
-    '<p class="note" style="'+(risk?'color:var(--warn)':'')+'">'+(risk?'Ветер дует от ГРЭС в сторону жилых кварталов. Выбросы станции может нести к домам — следите за показаниями прибора и реже проветривайте.':'Ветер сейчас не несёт выбросы ГРЭС в сторону жилых кварталов.')+'</p></section>';
+    '<p class="note" style="'+(risk?'color:var(--warn)':'')+'">'+(risk?'Ветер дует от ГРЭС в сторону жилых кварталов. Это не измерение выбросов; ориентируйтесь на показания и официальные предупреждения.':'Направление ветра само по себе не подтверждает качество воздуха. Учитывайте измерения и официальные предупреждения.')+'</p></section>';
 }
 
 /* ===== Обновления ===== */
@@ -468,5 +491,6 @@ setInterval(tick,1500);tick();
 loadWeather();setInterval(loadWeather,60000);
 (function(){var steps=['Загрузка…','Подключаюсь к прибору…','Готово'],i=0;var t=setInterval(function(){i++;if(i<steps.length)$('spl').textContent=steps[i]},800);
   setTimeout(function(){clearInterval(t);$('splash').classList.add('hide');setTimeout(function(){$('splash').style.display='none'},600);
-    if(ls('intro')!='4'){slideN=0;drawIntro()}},2600)})();
+    if(ls('intro')!='4'&&!(N.watching&&N.alarmOn)){slideN=0;drawIntro()}},2600)})();
 </script></body></html>
+

@@ -2,6 +2,8 @@ package ru.aeroshield.app.eco
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -60,8 +62,12 @@ private val warningSteps=listOf(
  var all by rememberSaveable{mutableStateOf(false)}
  var log by rememberSaveable{mutableStateOf("")}
  var residentView by rememberSaveable{mutableStateOf(false)}
+ var startedAt by rememberSaveable{mutableLongStateOf(0L)}
+ val scroll=rememberScrollState()
+ val compact=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<650
+ LaunchedEffect(residentView,compact){if(compact)scroll.scrollTo(0)}
  MaterialTheme(colorScheme=lightColorScheme(primary=Forest,background=Paper)){
- Column(Modifier.fillMaxSize().background(Paper).verticalScroll(rememberScrollState()).padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+ Column(Modifier.fillMaxSize().background(Paper).verticalScroll(scroll).padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
  Row(verticalAlignment=Alignment.CenterVertically){Glyph("logo",Modifier.size(38.dp));Label("Пульт диспетчера",24,true,modifier=Modifier.weight(1f));TextButton(onClick=exit){Text("Назад")}}
  Label("Учебный режим · локальная демонстрация на одном устройстве",14)
  BoxWithConstraints(Modifier.fillMaxWidth()){
@@ -69,12 +75,12 @@ private val warningSteps=listOf(
  val controls: @Composable ()->Unit = {
  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
  Illustration("district",Modifier.fillMaxWidth().height(220.dp))
- HousePicker(house){if(!active)house=it}
- Row(verticalAlignment=Alignment.CenterVertically){Checkbox(all,{if(!active)all=it});Label("Все условные дома",15)}
+ HousePicker(house,{house=it},enabled=!active&&!all)
+ Row(verticalAlignment=Alignment.CenterVertically){Checkbox(all,{all=it},enabled=!active);Label("Все условные дома",15)}
  if(!all){var expanded by remember{mutableStateOf(false)};Box{OutlinedButton(onClick={expanded=true},enabled=!active){Text("Квартира "+apartment+" ▾")};DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){(1..12).forEach{n->DropdownMenuItem(text={Text("Квартира "+n)},onClick={apartment=n;expanded=false})}}}}
- warningTitles.forEachIndexed{i,t->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(kind==i,{kind=i},enabled=!active);Label(t,16)}}
+ warningTitles.forEachIndexed{i,t->Row(Modifier.fillMaxWidth().selectable(selected=kind==i,enabled=!active,role=Role.RadioButton,onClick={kind=i}).heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(kind==i,onClick=null,enabled=!active);Spacer(Modifier.width(10.dp));Label(t,16)}}
  Action(if(active)"Завершить тест" else "Тестовая тревога",Modifier.height(48.dp),{
- if(active){active=false;log="Отбой · "+log}else{active=true;ack=false;residentView=true;log="Тест · "+warningTitles[kind]+" · "+if(all)"все условные дома" else "дом "+house+" · кв. "+apartment}
+ if(active){active=false;ack=false;log="Отбой · "+log}else{active=true;ack=false;startedAt=System.currentTimeMillis();residentView=true;log="Тест · "+warningTitles[kind]+" · "+if(all)"все условные дома" else "дом "+house+" · кв. "+apartment}
  },Color(0xFFB53E38))
  Label(if(!active)"Тревог нет" else if(ack)"Получено подтверждение одного жителя" else "Ожидается подтверждение",14,true)
  Label("Журнал: "+log,13)
@@ -83,15 +89,17 @@ private val warningSteps=listOf(
  val resident: @Composable ()->Unit = {
  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
  Label("Телефон жителя · дом "+house+" · кв. "+apartment,18,true)
+ if(all)Label("Рассылка всем условным домам; показан один пример ответа.",13)
  if(active){
  Panel(color=Color(0xFFFFE2DE)){Box(Modifier.padding(10.dp)){Label("УЧЕБНЫЙ СЦЕНАРИЙ · НЕ РЕАЛЬНАЯ ТРЕВОГА",13,true,Color(0xFFB53E38))}}
  val accent=listOf(Color(0xFFB53E38),Color(0xFFB57C22),Forest)[kind]
  Panel(color=accent,border=accent){Box(Modifier.padding(12.dp)){Label(warningTitles[kind],23,true,Color.White)}}
  WarningArt(kind,Modifier.fillMaxWidth().aspectRatio(if(kind==2) 1.36f else 1.79f))
  Panel { Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) { Label(if(kind==2)"Проверка системы оповещения" else "Ваши действия:",20,true); warningSteps[kind].forEach{Label("✓  "+it,16)} } }
+ Label("Тест начат: "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(startedAt)),12)
  Button(onClick={ack=true},enabled=!ack,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(if(ack)"Получение подтверждено" else "Подтвердить получение")}
  }else Label("Учебных тревог нет",16)
- ApartmentList(house)
+ ApartmentList(house,apartment)
  }
  }
  if(wide)Row(horizontalArrangement=Arrangement.spacedBy(14.dp)){Column(Modifier.weight(1f)){controls()};Column(Modifier.weight(1f)){resident()}}

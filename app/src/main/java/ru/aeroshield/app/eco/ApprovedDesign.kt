@@ -60,27 +60,41 @@ internal fun ApprovedDesign(openControls: () -> Unit, openStations: () -> Unit, 
     var message by rememberSaveable { mutableStateOf("") }
     var sent by rememberSaveable { mutableStateOf("") }
     var detail by rememberSaveable { mutableStateOf("") }
+    var parentDetail by rememberSaveable { mutableStateOf("") }
+    var water by rememberSaveable { mutableStateOf(false) }
+    var windFromStation by rememberSaveable { mutableStateOf(false) }
+    var weakWind by rememberSaveable { mutableStateOf(false) }
+    fun closeDetail() {
+        detail = parentDetail
+        parentDetail = ""
+    }
+    fun openDetail(next: String) {
+        if (detail == "Карта водоёмов" && next.startsWith("Озеро ")) parentDetail = detail
+        val fact = facts.indexOfFirst { it.second == next }
+        if (fact >= 0) factIndex = fact
+        detail = next
+    }
     BackHandler(detail.isNotEmpty() || map || live || tab != 0) {
-        when { detail.isNotEmpty() -> detail = ""; map -> map = false; live -> live = false; else -> tab = 0 }
+        when { detail.isNotEmpty() -> closeDetail(); map -> map = false; live -> live = false; else -> tab = 0 }
     }
     MaterialTheme(colorScheme = lightColorScheme(primary = Forest, background = Paper)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Paper), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.fillMaxSize()) {
                 Brand(detail.isNotEmpty() || map || live, if (live) "Прибор" else "Демо",
-                    { if (detail.isNotEmpty()) detail = "" else if (map) map = false else live = false },
-                    { tab = 0; detail = ""; map = false; live = !live })
+                    { if (detail.isNotEmpty()) closeDetail() else if (map) map = false else live = false },
+                    { tab = 0; detail = ""; parentDetail = ""; map = false; live = !live })
                 val scroll = key(tab, map, live, detail) { rememberScrollState() }
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(bottom = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.widthIn(max = 1000.dp).fillMaxWidth()) {
                         when {
-                            detail.isNotEmpty() -> DetailPanel(detail, ledger, { detail = "" }, { detail = it })
-                            map -> MapPage(house, { house = it }) { detail = it }
+                            detail.isNotEmpty() -> key(detail) { DetailPanel(detail, ledger, ::closeDetail, ::openDetail) }
+                            map -> MapPage(house, { house = it }, ::openDetail)
                             tab == 0 && live -> LiveReadings(openControls)
                             tab == 0 -> Home({ live = true }, openDemo)
-                            tab == 1 -> Advisor(factIndex, { factIndex = (factIndex + 1) % facts.size }, openStations) { detail = it }
-                            tab == 2 -> Weather { detail = it }
-                            tab == 3 -> Contribution(ledger) { detail = it }
+                            tab == 1 -> Advisor(factIndex, { factIndex = (factIndex + 1) % facts.size }, openStations, windFromStation, { windFromStation = it }, weakWind, { weakWind = it }, ::openDetail)
+                            tab == 2 -> Weather(water, { water = it }, ::openDetail)
+                            tab == 3 -> Contribution(ledger, ::openDetail)
                             else -> Safety(read, { read = true }, { map = true }, message,
                                 { message = it }, sent, {
                                     if (message.isNotBlank()) { sent = message.trim(); message = "" }
@@ -88,7 +102,7 @@ internal fun ApprovedDesign(openControls: () -> Unit, openStations: () -> Unit, 
                         }
                     }
                 }
-                Navigation(tab) { detail = ""; tab = it; map = false; if (it != 0) live = false }
+                Navigation(tab) { detail = ""; parentDetail = ""; tab = it; map = false; if (it != 0) live = false }
             }
         }
     }
@@ -273,19 +287,17 @@ private fun Inline(icon: String, text: String, size: Int = 14, color: Color = In
 }
 
 @Composable
-private fun Advisor(index: Int, refresh: () -> Unit, openStations: () -> Unit, onDetail: (String) -> Unit) = Page("Советник", true) {
+private fun Advisor(index: Int, refresh: () -> Unit, openStations: () -> Unit, windFromStation: Boolean, setWind: (Boolean) -> Unit, weakWind: Boolean, setWeakWind: (Boolean) -> Unit, onDetail: (String) -> Unit) = Page("Советник", true) {
     Action("Экомониторинг станций", Modifier.height(48.dp), openStations)
     Spacer(Modifier.height(12.dp))
-    var windFromStation by rememberSaveable { mutableStateOf(false) }
-    var weakWind by rememberSaveable { mutableStateOf(false) }
     Panel {
         Column(Modifier.fillMaxWidth()) {
             ReferenceArt("window", Modifier.fillMaxWidth().heightIn(max=300.dp).aspectRatio(1.12f), "Иллюстрация вида из окна на станцию")
             Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Label("Совет по проветриванию",24,true)
                 Label("Учебный режим · выберите условия",15)
-                androidx.compose.material3.FilterChip(selected=windFromStation,onClick={windFromStation=!windFromStation},label={Text("Ветер со стороны ГРЭС")})
-                androidx.compose.material3.FilterChip(selected=weakWind,onClick={weakWind=!weakWind},label={Text("Слабый ветер")})
+                androidx.compose.material3.FilterChip(selected=windFromStation,onClick={setWind(!windFromStation)},label={Text("Ветер со стороны ГРЭС")})
+                androidx.compose.material3.FilterChip(selected=weakWind,onClick={setWeakWind(!weakWind)},label={Text("Слабый ветер")})
                 Label(if(windFromStation||weakWind)"Проверьте качество наружного воздуха перед проветриванием" else "Оцените показания наружного воздуха перед открытием окна",20,true,Forest)
                 Label(if(windFromStation||weakWind)"В учебном сценарии условия могут способствовать накоплению или переносу загрязнений. При подтверждённом загрязнении отложите проветривание." else "Направление ветра само по себе не подтверждает безопасность. Учитывайте фактические измерения и официальные предупреждения.",16)
                 Label("Реальные данные о ветре и наружных частицах не подключены.",13)
@@ -329,12 +341,11 @@ private fun Fact(art: String, title: String, description: String, onDetail: (Str
 }
 
 @Composable
-private fun Weather(onDetail: (String) -> Unit) = Page("Погода и вода", false, "Шатура · водоёмы Мещёры") {
-    var water by rememberSaveable { mutableStateOf(false) }
+private fun Weather(water: Boolean, setWater: (Boolean) -> Unit, onDetail: (String) -> Unit) = Page("Погода и вода", false, "Шатура · водоёмы Мещёры") {
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         listOf(false to "Погода",true to "Водоёмы").forEach { (value,title) ->
-            if(water==value) Button(onClick={water=value},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(title)}
-            else OutlinedButton(onClick={water=value},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(title)}
+            if(water==value) Button(onClick={setWater(value)},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(title)}
+            else OutlinedButton(onClick={setWater(value)},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(title)}
         }
     }
     Spacer(Modifier.height(12.dp))
@@ -365,7 +376,7 @@ private fun Weather(onDetail: (String) -> Unit) = Page("Погода и вода
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Panel(Modifier.clickable(role=Role.Button){water=true}) {
+            Panel(Modifier.clickable(role=Role.Button){setWater(true)}) {
                 Column {
                     ReferenceArt("lake",Modifier.fillMaxWidth().aspectRatio(2.29f),"Иллюстрация водоёма")
                     Column(Modifier.padding(16.dp)) {
@@ -500,7 +511,7 @@ private fun Safety(read: Boolean, onRead: () -> Unit, openMap: () -> Unit,
                     }
                     Label("14:26", 12, color = Muted)
                 }
-                Action(if (read) "Прочитано" else "Я прочитал(а)", Modifier.heightIn(min=48.dp), onRead, Red)
+                Button(onClick=onRead, enabled=!read, modifier=Modifier.fillMaxWidth().heightIn(min=48.dp), colors=ButtonDefaults.buttonColors(containerColor=Red)) { Text(if (read) "Прочитано" else "Я прочитал(а)") }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -515,15 +526,17 @@ private fun Safety(read: Boolean, onRead: () -> Unit, openMap: () -> Unit,
                         Label("Демо-чат", 12, color = Muted)
                     }
                 }
-                Bubble("Получила оповещение", true, Modifier.align(Alignment.End))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(26)
-                    Spacer(Modifier.width(8.dp))
-                    Bubble("Вижу ваше подтверждение", false)
-                }
+                if (read) {
+                    Bubble("Получила оповещение", true, Modifier.align(Alignment.End))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Avatar(26)
+                        Spacer(Modifier.width(8.dp))
+                        Bubble("Вижу ваше подтверждение", false)
+                    }
+                } else Label("Пример переписки появится после подтверждения.",13,color=Muted)
                 if (sent.isNotEmpty()) Bubble(sent, true, Modifier.align(Alignment.End))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BasicTextField(message, onMessage, Modifier.weight(1f).heightIn(min = 34.dp),
+                    BasicTextField(message, { onMessage(it.take(500)) }, Modifier.weight(1f).heightIn(min = 34.dp),
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink, fontSize = 13.sp),
                         decorationBox = { inner ->
@@ -553,7 +566,7 @@ private fun Bubble(text: String, outgoing: Boolean, modifier: Modifier = Modifie
     Column(modifier.clip(RoundedCornerShape(15.dp)).background(if (outgoing) Mint else Paper)
         .padding(horizontal = 11.dp, vertical = 6.dp)) {
         Label(text, 14)
-        Label(if (outgoing) "14:26 ✓✓" else "14:26", 10,
+        Label("Демо · локально", 10,
             color = if (outgoing) Forest else Muted,
             modifier = Modifier.align(if (outgoing) Alignment.End else Alignment.Start))
     }
@@ -578,7 +591,7 @@ private fun MapPage(house: Int, select: (Int) -> Unit, detail: (String) -> Unit)
         }
     }
     Spacer(Modifier.height(11.dp))
-    HousePicker(house, select)
+    HousePicker(house, { id -> select(id); detail("Дом " + id) })
     Spacer(Modifier.height(9.dp))
     Panel(Modifier.height(73.dp).clickable { detail("Дом " + house) }) {
         Column(Modifier.align(Alignment.CenterStart).padding(start = 17.dp)) {

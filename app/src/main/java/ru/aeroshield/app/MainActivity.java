@@ -17,6 +17,8 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
 
 import org.json.JSONObject;
 
@@ -40,6 +42,7 @@ public class MainActivity extends Activity {
     static final String RAW = "https://raw.githubusercontent.com/magicone202-png/aeroshield-app/main/";
     private WebView web;
     private int uiLoaded = 0;
+    private boolean showResidentOnLoad = false;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle b) {
@@ -60,6 +63,16 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(true);
         web.setWebChromeClient(new WebChromeClient());
+        showResidentOnLoad = getIntent().getBooleanExtra("showResidentAlarm", false);
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                // Do not expose the Java bridge to external pages.
+                return true;
+            }
+            @Override public void onPageFinished(WebView view, String url) {
+                if (showResidentOnLoad) showResidentAlarm();
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "Android");
         setContentView(web);
         loadUi();
@@ -172,7 +185,25 @@ public class MainActivity extends Activity {
     }
 
     private void js(String code) {
-        web.post(() -> web.evaluateJavascript(code, null));
+        WebView current = web;
+        if (current != null) current.post(() -> { if (!isDestroyed() && web == current) current.evaluateJavascript(code, null); });
+    }
+
+    private void showResidentAlarm() {
+        showResidentOnLoad = true;
+        if (web != null) web.evaluateJavascript(
+            "(typeof window.showResidentAlarm === 'function') ? (window.showResidentAlarm(), 'ok') : 'wait'",
+            result -> { if (result != null && result.contains("ok")) showResidentOnLoad = false; });
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent.getBooleanExtra("showResidentAlarm", false)) showResidentAlarm();
+    }
+    @Override protected void onDestroy() {
+        if (web != null) { web.removeJavascriptInterface("Android"); web.destroy(); web = null; }
+        super.onDestroy();
     }
 
     @Override public void onBackPressed() {
@@ -241,3 +272,4 @@ public class MainActivity extends Activity {
         }
     }
 }
+

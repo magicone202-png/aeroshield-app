@@ -21,8 +21,9 @@ android {
         applicationId 'ru.aeroshield.app'
         minSdk 26
         targetSdk 34
-        versionCode 20
-        versionName '1.19-contest'
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        versionCode 21
+        versionName '1.20-contest'
     }
     buildTypes {
         release { minifyEnabled false }
@@ -40,5 +41,11 @@ dependencies {
     implementation 'androidx.activity:activity-compose:1.9.0'
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.compose.material:material-icons-core'
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation platform('androidx.compose:compose-bom:2024.06.00')
+    androidTestImplementation 'androidx.compose.ui:ui-test-junit4'
+    androidTestImplementation 'androidx.test.ext:junit:1.1.5'
+    androidTestImplementation 'androidx.test:runner:1.5.2'
+    debugImplementation 'androidx.compose.ui:ui-test-manifest'
 }
 

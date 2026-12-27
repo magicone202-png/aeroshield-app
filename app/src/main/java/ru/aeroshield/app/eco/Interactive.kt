@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,23 +50,26 @@ internal val lakeGroups = linkedMapOf(
 @Composable internal fun LakeCatalog(open:(String)->Unit) {
  var query by rememberSaveable { mutableStateOf("") }
  OutlinedTextField(query,{query=it},label={Text("Поиск озера")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+ var matches = 0
  lakeGroups.forEach { (group,names) ->
  val filtered=names.split(",").filter{it.contains(query,true)||group.contains(query,true)}
+ matches += filtered.size
  if(filtered.isNotEmpty()){Label(group,16,true);filtered.forEach{name->TextButton(onClick={open("Озеро "+name+" · "+group)}){Text(name)}}}
  }
+ if(matches==0) Label("Озёра не найдены. Проверьте название.",15)
  Label("Именованные озёра генплана; не полный реестр 397 водоёмов.",12)
 }
 internal data class Entry(val category:String,val item:String,val delta:Double,val at:Long)
 internal class Ledger(context:Context) {
  private val prefs=context.getSharedPreferences("eco_ledger",Context.MODE_PRIVATE)
  val entries=mutableStateListOf<Entry>()
- init { runCatching { val a=JSONArray(prefs.getString("entries","[]")); for(i in 0 until a.length()){val o=a.getJSONObject(i);entries.add(Entry(o.getString("c"),o.getString("i"),o.getDouble("d"),o.getLong("t"))) } } }
- fun total(category:String,item:String?=null)=entries.filter{it.category==category&&(item==null||it.item==item)}.sumOf{it.delta}
+ init { runCatching { val a=JSONArray(prefs.getString("entries","[]")); for(i in 0 until a.length()){val o=a.getJSONObject(i);val delta=o.getDouble("d");if(delta.isFinite()) entries.add(Entry(o.getString("c"),o.getString("i"),delta,o.getLong("t"))) } } }
+ fun total(category:String,item:String?=null)=EcoRules.rounded(entries.filter{it.category==category&&(item==null||it.item==item)}.sumOf{it.delta})
  fun change(category:String,item:String,delta:Double) = changeBatch(category,mapOf(item to delta))
  fun changeBatch(category:String,deltas:Map<String,Double>){
- if(deltas.any{(item,delta)->!delta.isFinite()||total(category,item)+delta<0})return
+ if(deltas.any{(item,delta)->!delta.isFinite()||EcoRules.rounded(total(category,item)+delta) !in 0.0..EcoRules.MAX_COUNT.toDouble()})return
  val now=System.currentTimeMillis()
- deltas.filterValues{it!=0.0}.forEach{(item,delta)->entries.add(Entry(category,item,delta,now))}
+ deltas.filterValues{EcoRules.rounded(it)!=0.0}.forEach{(item,delta)->entries.add(Entry(category,item,EcoRules.rounded(delta),now))}
  val a=JSONArray();entries.forEach{a.put(JSONObject().put("c",it.category).put("i",it.item).put("d",it.delta).put("t",it.at))}
  prefs.edit().putString("entries",a.toString()).apply()
  }
@@ -77,8 +81,8 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
  val total=ledger.total(category,item)
  var input by rememberSaveable(category,item){mutableStateOf(fmt(total))}
  var saved by rememberSaveable(category,item){mutableStateOf(false)}
- val amount=input.replace(',','.').toDoubleOrNull()?.takeIf{it.isFinite()&&it>=0&&it<=100000&&(item=="кг"||it%1==0.0)}
- fun update(n:Double){input=fmt(n.coerceIn(0.0,100000.0));saved=false}
+ val amount=EcoRules.amount(input,item=="кг")
+ fun update(n:Double){input=fmt(n.coerceIn(0.0,EcoRules.MAX_COUNT.toDouble()));saved=false}
  Panel {
   Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
    Label(item,18,true)
@@ -90,7 +94,7 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
    }
    Button(onClick={amount?.let{ledger.change(category,item,it-total);input=fmt(it);saved=true}},enabled=amount!=null&&amount!=total,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Сохранить количество")}
    if(saved) Label("Количество сохранено",14,true,Forest)
-   if(amount==null) Label("Введите неотрицательное количество до 100 000.",13,color=androidx.compose.ui.graphics.Color(0xFFB91F20))
+   if(amount==null) Label("Введите количество от 0 до 100 000. Для кг — до двух знаков после запятой.",13,color=androidx.compose.ui.graphics.Color(0xFFB91F20))
   }
  }
  if(category=="Бумага"){
@@ -105,37 +109,41 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
  var values by rememberSaveable { mutableStateOf(ArrayList(sizes.map{ledger.total("ПЭТ-бутылки",it).toInt().toString()})) }
  var saved by rememberSaveable { mutableStateOf(false) }
  fun set(i:Int,v:String){values=ArrayList(values).apply{this[i]=v};saved=false}
- val valid=values.all{it.toIntOrNull()?.let{n->n in 0..100000}==true}
- val count=values.sumOf{it.toIntOrNull()?:0}
- val capacity=values.mapIndexed{i,v->(v.toIntOrNull()?:0)*listOf(.33,.5,1.0,1.5,2.0,5.0)[i]}.sum()
- val weights=listOf(12,18,28,35,45,95)
- val raw=values.mapIndexed{i,v->(v.toIntOrNull()?:0)*weights[i]}.sum()
+ val valid=values.all{EcoRules.amount(it,false)!=null}
+ val quantities=values.map{EcoRules.bottleCount(it)}.toIntArray()
+ val count=quantities.sum()
+ val capacity=EcoRules.capacity(quantities)
+ val raw=EcoRules.plasticGrams(quantities)
  val printable=raw*.90
 
  Panel {
  Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
  Label("Количество по объёмам",20,true)
- Label("Всего: "+count+" шт.",30,true,Forest)
- Label("Суммарная вместимость: "+fmt(capacity)+" л",14)
- Label("Объём бутылки          Количество",15,true)
+ Label(if(valid) "Всего: "+count+" шт." else "Всего: проверьте ввод",if(valid)30 else 20,true,Forest)
+ Label(if(valid)"Суммарная вместимость: "+fmt(capacity)+" л" else "Вместимость: нет расчёта",14)
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Label("Объём",15,true);Label("Количество",15,true)}
  HorizontalDivider()
  sizes.forEachIndexed{i,item->
+ BoxWithConstraints(Modifier.fillMaxWidth()){
+ val compact=maxWidth<290.dp
  Row(Modifier.fillMaxWidth().heightIn(min=66.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
- BottleArt(i,Modifier.width(32.dp).height(58.dp))
+ if(!compact) BottleArt(i,Modifier.width(32.dp).height(58.dp))
  Label(item,15,true,modifier=Modifier.weight(1f).padding(start=4.dp))
- FilledTonalButton(onClick={set(i,((values[i].toIntOrNull()?:0)-1).coerceAtLeast(0).toString())},enabled=(values[i].toIntOrNull()?:0)>0,modifier=Modifier.size(48.dp),contentPadding=PaddingValues(0.dp)){Text("−")}
- OutlinedTextField(values[i],{v->if(v.length<=6&&v.all{it.isDigit()})set(i,v)},modifier=Modifier.width(76.dp).padding(horizontal=3.dp),singleLine=true,textStyle=MaterialTheme.typography.bodyMedium.copy(textAlign=androidx.compose.ui.text.style.TextAlign.Center),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=values[i].toIntOrNull()?.let{it in 0..100000}!=true)
- FilledTonalButton(onClick={set(i,((values[i].toIntOrNull()?:0)+1).coerceAtMost(100000).toString())},modifier=Modifier.size(48.dp),contentPadding=PaddingValues(0.dp)){Text("+")}
+ FilledTonalButton(onClick={set(i,((values[i].toIntOrNull()?:0)-1).coerceAtLeast(0).toString())},enabled=EcoRules.bottleCount(values[i])>0,modifier=Modifier.size(48.dp).testTag("pet-minus-"+i),contentPadding=PaddingValues(0.dp)){Text("−")}
+ OutlinedTextField(values[i],{v->if(v.length<=6&&v.all{it in '0'..'9'})set(i,v)},modifier=Modifier.width(if(compact) 64.dp else 82.dp).padding(horizontal=3.dp).testTag("pet-count-"+i),singleLine=true,textStyle=MaterialTheme.typography.bodyMedium.copy(textAlign=androidx.compose.ui.text.style.TextAlign.Center),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=values[i].toIntOrNull()?.let{it in 0..100000}!=true)
+ FilledTonalButton(onClick={set(i,((values[i].toIntOrNull()?:0)+1).coerceAtMost(100000).toString())},enabled=EcoRules.bottleCount(values[i])<EcoRules.MAX_COUNT,modifier=Modifier.size(48.dp).testTag("pet-plus-"+i),contentPadding=PaddingValues(0.dp)){Text("+")}
+ }
  }
  if(i<sizes.lastIndex)HorizontalDivider()
  }
  Button(onClick={ledger.changeBatch("ПЭТ-бутылки",sizes.mapIndexed{i,item->item to (values[i].toInt().toDouble()-ledger.total("ПЭТ-бутылки",item))}.toMap());saved=true},enabled=valid,modifier=Modifier.fillMaxWidth().height(48.dp)){Text("Сохранить всю таблицу")}
  Label(if(saved)"Количество сохранено" else "Сохранено: "+fmt(ledger.total("ПЭТ-бутылки"))+" шт.",14,color=Forest)
+ if(!valid)Label("Проверьте значения: целые числа от 0 до 100 000.",13,color=androidx.compose.ui.graphics.Color(0xFFB91F20))
  Panel(color=Mint){
  Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
  Label("Пластик для 3D-печати",20,true)
- Label("≈ "+fmt(printable/1000)+" кг · "+fmt(printable)+" г",26,true,Forest)
- Label("Масса ПЭТ-сырья: ≈ "+raw+" г",17)
+ Label(if(valid)"≈ "+fmt(printable/1000)+" кг · "+fmt(printable)+" г" else "Проверьте количество",if(valid)26 else 18,true,Forest)
+ if(valid)Label("Масса ПЭТ-сырья: ≈ "+raw+" г",17)
  Label("Расчётная модель: 12 / 18 / 28 / 35 / 45 / 95 г на бутылку, выход 90%. Это условные коэффициенты, не результаты взвешивания.",13)
  }
  }
@@ -187,14 +195,15 @@ private const val TREES_PER_KG=17.0/907.18474
  Row{listOf(7,30,365,0).forEach{d->TextButton(onClick={days=d}){Text(if(d==0)"Всё" else d.toString()+"д")}}}
  val rows=ledger.entries.filter{days==0||it.at>=System.currentTimeMillis()-days*86400000L}
  materials.forEach{(category,items)->Label(category,17,true);items.forEach{item->Label(item+": "+fmt(rows.filter{it.category==category&&it.item==item}.sumOf{it.delta}),14)}}
- val paper=rows.filter{it.category=="Бумага"}.sumOf{if(it.item=="кг")it.delta else it.delta*0.0049896}
- Label("Макулатура: ≈ "+fmt(paper)+" кг (A4, 80 г/м²)",14)
- PaperImpact(paper)
+ val paper=rows.filter{it.category=="Бумага"}.sumOf{if(it.item=="кг")it.delta else it.delta*EcoRules.A4_KG}
+ Label("Изменение учёта бумаги: "+fmt(paper)+" кг (A4, 80 г/м²)",14)
+ if(days!=0) Label("За период показаны изменения, включая исправления количества. Экологический эквивалент ниже рассчитан по всему журналу.",13)
+ PaperImpact(ledger.total("Бумага","кг")+ledger.total("Бумага","листы A4")*EcoRules.A4_KG)
 }
 @Composable
 private fun SourceLink(url: String, label: String) {
     val context = LocalContext.current
-    TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }) {
+    TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { android.widget.Toast.makeText(context,"Не удалось открыть ссылку. Проверьте наличие браузера.",android.widget.Toast.LENGTH_LONG).show() } }) {
         Text(label)
     }
 }
@@ -221,7 +230,7 @@ private fun MapLink(query: String, label: String = "Открыть карту") 
  Label("Личный учёт, не подтверждение переработки.",12)
  }
  detail=="Статистика"->Statistics(ledger)
- detail=="История сдачи"->{if(ledger.entries.isEmpty())Label("Записей пока нет",14);ledger.entries.asReversed().forEach{e->Label(DateFormat.getDateTimeInstance().format(Date(e.at))+": "+e.category+" · "+e.item+" · "+fmt(e.delta),13)}}
+ detail=="История сдачи"->{if(ledger.entries.isEmpty())Label("Записей пока нет",14);ledger.entries.asReversed().forEach{e->Label(DateFormat.getDateTimeInstance().format(Date(e.at))+": "+e.category+" · "+e.item+" · "+(if(e.delta>0) "+" else "")+fmt(e.delta)+(if(e.delta<0) " (корректировка)" else ""),13)}}
  detail=="Карта водоёмов"->{ReferenceArt("lake-map",Modifier.fillMaxWidth().aspectRatio(1.32f),"Условная карта водоёмов");Label("Иллюстративная схема · не для навигации",12);MapLink("Озёра Шатурского округа");LakeCatalog(open)}
  detail=="Пункты приёма"->{Illustration("district",Modifier.fillMaxWidth().height(240.dp));Label("Условная схема · адреса уточняйте",12);MapLink("Шатура пункты приема вторсырья","Поиск точек на карте");listOf("Крышки","ПЭТ-бутылки","Макулатура","Батарейки").forEach{MapLink("Шатура прием "+it,"Найти: "+it)};Label("Мегабак, Рошаль, ул. Железнодорожная, рядом с № 8. Адрес опубликован в 2024 г.; виды отходов и график уточняйте.",13);MapLink("Рошаль Железнодорожная 8 Мегабак");SourceLink("https://www.shatura.ru/article/sdaj-starye-shiny-na-megabak-291899","Информация администрации");Label("Для остальных результатов проверяйте адрес и виды сырья у пункта приёма.",13)}
  detail.startsWith("Озеро ")->{
@@ -240,24 +249,34 @@ private fun MapLink(query: String, label: String = "Открыть карту") 
  } }
  }
  detail.startsWith("Дом ")->ApartmentList(detail.removePrefix("Дом ").toIntOrNull()?:4)
+ detail=="Сообщить о запахе или золе"->{
+ var report by rememberSaveable{mutableStateOf("")}
+ var recorded by rememberSaveable{mutableStateOf(false)}
+ Label("Учебное обращение. Не отправляется на станцию или в экстренные службы.",15,true)
+ OutlinedTextField(report,{report=it.take(500);recorded=false},modifier=Modifier.fillMaxWidth(),label={Text("Описание наблюдения")},minLines=3)
+ Button(onClick={recorded=true},enabled=report.isNotBlank()&&!recorded,modifier=Modifier.fillMaxWidth()){Text("Подтвердить учебное обращение")}
+ if(recorded)Label("Учебное обращение принято на этом экране. Не отправлено.",14,true,Forest)
+ }
  detail=="Риск НМУ"->Label("Демо-пример слабого ветра. Реальный статус уточняйте по официальным сообщениям.",14)
  else->Label("Сообщения в демонстрации не передаются экстренным службам.",14)
  }
  TextButton(onClick=close){Text("Назад")}
  }
 }
-@Composable internal fun HousePicker(house:Int,select:(Int)->Unit){
+@Composable internal fun HousePicker(house:Int,select:(Int)->Unit,enabled:Boolean=true){
  var input by rememberSaveable(house){mutableStateOf(house.toString())}
- Row{OutlinedTextField(input,{input=it.take(5)},modifier=Modifier.weight(1f),label={Text("Номер дома (демо)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true);TextButton(onClick={input.toIntOrNull()?.takeIf{it in 1..99999}?.let(select)}){Text("Открыть")}}
+ val valid=input.toIntOrNull()?.takeIf{it in 1..99999}
+ Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){OutlinedTextField(input,{input=it.filter{c->c in '0'..'9'}.take(5)},modifier=Modifier.weight(1f),label={Text("Номер дома (демо)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,enabled=enabled,isError=valid==null);TextButton(onClick={valid?.let(select)},enabled=enabled&&valid!=null){Text("Открыть")}}
+ if(valid==null)Label("Введите номер от 1 до 99999.",13,color=androidx.compose.ui.graphics.Color(0xFFB91F20))
 }
-@Composable internal fun ApartmentList(house:Int){
+@Composable internal fun ApartmentList(house:Int,initialApartment:Int=1){
  var tick by remember{mutableIntStateOf(0)}
  LaunchedEffect(house){while(true){delay(3000);tick++}}
  Label("Дом "+house+" · 12 условных квартир",20,true)
  Label("Выберите квартиру для просмотра плана и расположения датчиков.",16)
- var apartment by rememberSaveable(house){mutableIntStateOf(1)}
+ var apartment by rememberSaveable(house,initialApartment){mutableIntStateOf(initialApartment)}
  BoxWithConstraints(Modifier.fillMaxWidth()){
- val cols=if(maxWidth>=540.dp)6 else 4
+ val cols=when { maxWidth>=540.dp->6;maxWidth>=360.dp->4;else->3 }
  Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
  (1..12).chunked(cols).forEach{group->
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){

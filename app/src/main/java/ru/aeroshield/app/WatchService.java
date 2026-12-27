@@ -44,6 +44,7 @@ public class WatchService extends Service {
     private PowerManager.WakeLock wake;
     private WifiManager.WifiLock wifiLock;
     private Ringtone ring;
+    private long silencedSeq = -1;
     private long handledSeq = -1;        // по какой тревоге уже отправили A1 прибору 2
     private long lostSince = 0;
     private boolean lostShown = false;
@@ -123,27 +124,39 @@ public class WatchService extends Service {
             if (!lostShown && System.currentTimeMillis() - lostSince > 30000) { lostShown = true; notifyLost(true); }
             return;
         }
-        if (lostShown) notifyLost(false);
-        lostSince = 0; lostShown = false;
-        Hub.linkOk = true;
-        Hub.linkAt = System.currentTimeMillis();
         try {
             JSONObject j = new JSONObject(r.body);
-            boolean on = j.optBoolean("on");
-            int kind = j.optInt("kind");
-            long seq = j.optLong("seq");
-            int ack = j.optInt("ack");
+            if (!j.has("on") || !j.has("kind") || !j.has("seq") || !j.has("ack")) {
+                Hub.linkOk = false;
+                return;
+            }
+            boolean on = j.getBoolean("on");
+            int kind = j.getInt("kind");
+            long seq = j.getLong("seq");
+            int ack = j.getInt("ack");
+            if (on && (kind < 0 || kind >= KIND_T.length || ack < 0 || ack > 2 || seq < 0)) {
+                Hub.linkOk = false;
+                return;
+            }
+            if (lostShown) notifyLost(false);
+            lostSince = 0; lostShown = false;
+            Hub.linkOk = true;
+            Hub.linkAt = System.currentTimeMillis();
+            if (Hub.alarmSeq != seq || !on || ack == 1) Hub.ackError = "";
             Hub.alarmOn = on; Hub.alarmKind = kind; Hub.alarmSeq = seq; Hub.ack = ack;
             Hub.alarmAt = j.optLong("at");
             if (on && ack == 0) {
-                if (!Hub.ringing) startAlarm(kind);
+                if (!Hub.ringing || handledSeq != seq) { if (Hub.ringing) stopAlarm(); startAlarm(kind); }
                 if (handledSeq != seq) { handledSeq = seq; Ble.get(this).send("A1"); }
             } else {
                 if (Hub.ringing) stopAlarm();
-                if (!on && handledSeq != -1) { handledSeq = -1; Ble.get(this).send("A0"); clearAlarmNote(); }
-                if (on && ack != 0) updateAckNote(kind, ack);
+                if (!on && handledSeq != -1) { handledSeq = -1; silencedSeq = -1; Ble.get(this).send("A0"); clearAlarmNote(); }
+                if (on && ack != 0) {
+                    if (ack == 1 && silencedSeq != seq) { silencedSeq = seq; Ble.get(this).send("A0"); }
+                    updateAckNote(kind, ack);
+                }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Hub.linkOk = false; }
     }
 
     // ---------- Тревога ----------
@@ -161,8 +174,8 @@ public class WatchService extends Service {
                 .setOngoing(true)
                 .setFullScreenIntent(full, true)
                 .setContentIntent(full)
-                .addAction(new Notification.Action.Builder(null, "Я в укрытии", AckReceiver.pending(this, 1)).build())
-                .addAction(new Notification.Action.Builder(null, "Понятно", AckReceiver.pending(this, 2)).build())
+                .addAction(new Notification.Action.Builder(null, kind == 0 ? "Я в укрытии" : "Подтвердить получение", AckReceiver.pending(this, 1)).build())
+                .addAction(new Notification.Action.Builder(null, "Прочитано", AckReceiver.pending(this, 2)).build())
                 .build();
         n.flags |= Notification.FLAG_INSISTENT;
         getSystemService(NotificationManager.class).notify(ID_ALARM, n);
@@ -184,7 +197,7 @@ public class WatchService extends Service {
         } catch (Exception ignored) {}
         // открываем экран тревоги поверх всего (если система разрешит)
         try {
-            Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            Intent i = new Intent(this, MainActivity.class).putExtra("showResidentAlarm", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(i);
         } catch (Exception ignored) {}
     }
@@ -201,7 +214,7 @@ public class WatchService extends Service {
         Notification n = new Notification.Builder(this, CH_WATCH)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(KIND_T[kind] + " — действует")
-                .setContentText(ack == 1 ? "Вы отметились: в укрытии. Ждите отбоя." : "Прочитано. Пройдите в укрытие.")
+                .setContentText(ack == 1 ? (kind == 0 ? "Вы отметились: в укрытии. Ждите отбоя." : "Получение подтверждено.") : (kind == 0 ? "Прочитано. Пройдите в укрытие." : "Прочитано. Подтвердите получение."))
                 .setContentIntent(openApp(this, 12))
                 .setOngoing(true)
                 .build();
@@ -235,7 +248,7 @@ public class WatchService extends Service {
     }
 
     static PendingIntent openApp(Context c, int req) {
-        Intent i = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent i = new Intent(c, MainActivity.class).putExtra("showResidentAlarm", req == 11 || req == 12 || req == 13).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(c, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -243,6 +256,7 @@ public class WatchService extends Service {
         running = false;
         Hub.watching = false;
         Hub.linkOk = false;
+        Hub.ackPending = false;
         stopAlarm();
         if (worker != null) worker.interrupt();
         try { if (wake != null && wake.isHeld()) wake.release(); } catch (Exception ignored) {}
@@ -251,19 +265,32 @@ public class WatchService extends Service {
         super.onDestroy();
     }
 
-    /** Ответ жителя: отправляем на прибор 1 и глушим сирену. */
-    static void sendAck(Context c, int st) {
+    /** Не глушим тревогу и не сообщаем об успехе до принятия ответа прибором. */
+    static void sendAck(Context c, int st) { sendAck(c, st, Hub.alarmSeq); }
+
+    static synchronized void sendAck(Context c, int st, long seq) {
+        if (Hub.ackPending) return;
+        if (st != 1 && st != 2 || !Hub.watching || !Hub.linkOk || !Hub.alarmOn || seq != Hub.alarmSeq || Hub.ack == 1 || Hub.ack == st) {
+            Hub.ackError = "Нет актуальной связи с тревогой. Повторите после подключения.";
+            return;
+        }
         SharedPreferences p = prefs(c);
         String base = p.getString("base", ""), key = p.getString("resKey", "");
-        long seq = Hub.alarmSeq;
-        Hub.ringing = false;
-        stopRingStatic(c);
+        Hub.ackPending = true;
+        Hub.ackError = "";
         new Thread(() -> {
             try {
-                Net.request("POST", base + "/api/ack", "k=" + URLEncoder.encode(key, "UTF-8") + "&st=" + st + "&seq=" + seq, 4000);
-            } catch (Exception ignored) {}
+                Net.Resp r = Net.request("POST", base + "/api/ack", "k=" + URLEncoder.encode(key, "UTF-8") + "&st=" + st + "&seq=" + seq, 4000);
+                if (Hub.alarmSeq == seq && Hub.alarmOn && Hub.watching) {
+                    if (r.code >= 200 && r.code < 300) {
+                        // Фоновый опрос подтвердит новое состояние. Не заглушаем сирену раньше этого.
+                        Hub.ackError = "";
+                    } else Hub.ackError = "Ответ не подтверждён пультом. Повторите отправку.";
+                }
+            } catch (Exception ignored) {
+                if (Hub.alarmSeq == seq) Hub.ackError = "Не удалось отправить ответ. Повторите.";
+            } finally { Hub.ackPending = false; }
         }).start();
-        if (st == 1) Ble.get(c).send("A0");      // житель в укрытии — сирену прибора можно выключить
     }
 
     static WatchService self;
@@ -273,3 +300,4 @@ public class WatchService extends Service {
         if (s != null) s.stopAlarm();
     }
 }
+

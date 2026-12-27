@@ -28,6 +28,8 @@ public final class Hub {
     public static volatile long alarmAt = 0;
     public static volatile int ack = 0;
     public static volatile boolean ringing = false;
+    public static volatile boolean ackPending = false;
+    public static volatile String ackError = "";
 
     public static synchronized String toJson() {
         try {
@@ -53,9 +55,12 @@ public final class Hub {
             o.put("at", alarmAt);
             o.put("ack", ack);
             o.put("ringing", ringing);
+            o.put("ackPending", ackPending);
+            o.put("ackError", ackError);
             return o.toString();
         } catch (Exception e) {
             return "{}";
         }
     }
 }
+
