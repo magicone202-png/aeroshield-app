@@ -22,15 +22,15 @@ jobs:
       - run: gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: AeroShield-GO-1.21-apk
+          name: AeroShield-GO-1.22-apk
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Publish test APK
         if: github.ref == 'refs/heads/feature/visual-match'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk AeroShield-GO-1.21-contest.apk
-          gh release create "v1.21-contest-${GITHUB_RUN_NUMBER}" AeroShield-GO-1.21-contest.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "АэроЩит-ГО 1.21 — конкурсная сборка" --notes "Оригинальный конкурсный сайт экомониторинга: локальные данные, 24 станции, статистика, поиск, конкурсная работа. Все показатели сайта демонстрационные. Автоматические модульные тесты и сборка APK; статус проверки экранов смотрите в Actions."
+          cp app/build/outputs/apk/debug/app-debug.apk AeroShield-GO-1.22-contest.apk
+          gh release create "v1.22-contest-${GITHUB_RUN_NUMBER}" AeroShield-GO-1.22-contest.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "АэроЩит-ГО 1.22 — конкурсная сборка" --notes "Инженерный дизайн: тёмно-синяя тема, бирюзовые графики и фотография автора на главной странице. Сайт экомониторинга и все пять вкладок сохранены. Все показатели сайта демонстрационные. Автоматические модульные тесты и сборка APK; статус проверки экранов смотрите в Actions."
 
 
   ui-smoke:

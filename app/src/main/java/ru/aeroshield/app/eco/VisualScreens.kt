@@ -66,7 +66,7 @@ private val warningSteps=listOf(
  val scroll=rememberScrollState()
  val compact=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<650
  LaunchedEffect(residentView,compact){if(compact)scroll.scrollTo(0)}
- MaterialTheme(colorScheme=lightColorScheme(primary=Forest,background=Paper)){
+ MaterialTheme(colorScheme=engineeringColors()){
  Column(Modifier.fillMaxSize().background(Paper).verticalScroll(scroll).padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
  Row(verticalAlignment=Alignment.CenterVertically){Glyph("logo",Modifier.size(38.dp));Label("Пульт диспетчера",24,true,modifier=Modifier.weight(1f));TextButton(onClick=exit){Text("Назад")}}
  Label("Учебный режим · локальная демонстрация на одном устройстве",14)
@@ -91,9 +91,9 @@ private val warningSteps=listOf(
  Label("Телефон жителя · дом "+house+" · кв. "+apartment,18,true)
  if(all)Label("Рассылка всем условным домам; показан один пример ответа.",13)
  if(active){
- Panel(color=Color(0xFFFFE2DE)){Box(Modifier.padding(10.dp)){Label("УЧЕБНЫЙ СЦЕНАРИЙ · НЕ РЕАЛЬНАЯ ТРЕВОГА",13,true,Color(0xFFB53E38))}}
+ Panel(color=Color(0xFF39252D)){Box(Modifier.padding(10.dp)){Label("УЧЕБНЫЙ СЦЕНАРИЙ · НЕ РЕАЛЬНАЯ ТРЕВОГА",13,true,Color(0xFFFF8B87))}}
  val accent=listOf(Color(0xFFB53E38),Color(0xFFB57C22),Forest)[kind]
- Panel(color=accent,border=accent){Box(Modifier.padding(12.dp)){Label(warningTitles[kind],23,true,Color.White)}}
+ Panel(color=accent,border=accent){Box(Modifier.padding(12.dp)){Label(warningTitles[kind],23,true,if(accent==Forest) Paper else Color.White)}}
  WarningArt(kind,Modifier.fillMaxWidth().aspectRatio(if(kind==2) 1.36f else 1.79f))
  Panel { Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) { Label(if(kind==2)"Проверка системы оповещения" else "Ваши действия:",20,true); warningSteps[kind].forEach{Label("✓  "+it,16)} } }
  Label("Тест начат: "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(startedAt)),12)

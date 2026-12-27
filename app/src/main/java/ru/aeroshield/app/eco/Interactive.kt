@@ -94,7 +94,7 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
    }
    Button(onClick={amount?.let{ledger.change(category,item,it-total);input=fmt(it);saved=true}},enabled=amount!=null&&amount!=total,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Сохранить количество")}
    if(saved) Label("Количество сохранено",14,true,Forest)
-   if(amount==null) Label("Введите количество от 0 до 100 000. Для кг — до двух знаков после запятой.",13,color=androidx.compose.ui.graphics.Color(0xFFB91F20))
+   if(amount==null) Label("Введите количество от 0 до 100 000. Для кг — до двух знаков после запятой.",13,color=androidx.compose.ui.graphics.Color(0xFFFF8B87))
   }
  }
  if(category=="Бумага"){
@@ -138,7 +138,7 @@ private fun fmt(n:Double)=String.format(java.util.Locale("ru"),"%.2f",n).trimEnd
  }
  Button(onClick={ledger.changeBatch("ПЭТ-бутылки",sizes.mapIndexed{i,item->item to (values[i].toInt().toDouble()-ledger.total("ПЭТ-бутылки",item))}.toMap());saved=true},enabled=valid,modifier=Modifier.fillMaxWidth().height(48.dp)){Text("Сохранить всю таблицу")}
  Label(if(saved)"Количество сохранено" else "Сохранено: "+fmt(ledger.total("ПЭТ-бутылки"))+" шт.",14,color=Forest)
- if(!valid)Label("Проверьте значения: целые числа от 0 до 100 000.",13,color=androidx.compose.ui.graphics.Color(0xFFB91F20))
+ if(!valid)Label("Проверьте значения: целые числа от 0 до 100 000.",13,color=androidx.compose.ui.graphics.Color(0xFFFF8B87))
  Panel(color=Mint){
  Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
  Label("Пластик для 3D-печати",20,true)
@@ -267,7 +267,7 @@ private fun MapLink(query: String, label: String = "Открыть карту") 
  var input by rememberSaveable(house){mutableStateOf(house.toString())}
  val valid=input.toIntOrNull()?.takeIf{it in 1..99999}
  Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){OutlinedTextField(input,{input=it.filter{c->c in '0'..'9'}.take(5)},modifier=Modifier.weight(1f),label={Text("Номер дома (демо)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,enabled=enabled,isError=valid==null);TextButton(onClick={valid?.let(select)},enabled=enabled&&valid!=null){Text("Открыть")}}
- if(valid==null)Label("Введите номер от 1 до 99999.",13,color=androidx.compose.ui.graphics.Color(0xFFB91F20))
+ if(valid==null)Label("Введите номер от 1 до 99999.",13,color=androidx.compose.ui.graphics.Color(0xFFFF8B87))
 }
 @Composable internal fun ApartmentList(house:Int,initialApartment:Int=1){
  var tick by remember{mutableIntStateOf(0)}
@@ -330,7 +330,7 @@ private data class PlanRoom(val name:String,val sensor:String,val x:Float,val y:
  val pw=maxWidth;val ph=maxHeight
  Canvas(Modifier.fillMaxSize()){
  val wall=Forest
- val floor=androidx.compose.ui.graphics.Color(0xFFFFFCF2)
+ val floor=androidx.compose.ui.graphics.Color(0xFF142A40)
  fun pt(x:Float,y:Float)=androidx.compose.ui.geometry.Offset(size.width*x,size.height*y)
  fun segment(x:Float,y:Float,x2:Float,y2:Float,width:Float=3f,color:androidx.compose.ui.graphics.Color=wall){drawLine(color,pt(x,y),pt(x2,y2),width.dp.toPx())}
  val outline=androidx.compose.ui.graphics.Path().apply{moveTo(size.width*.05f,size.height*.04f);lineTo(size.width*.60f,size.height*.04f);lineTo(size.width*.60f,size.height*.19f);lineTo(size.width*.95f,size.height*.19f);lineTo(size.width*.95f,size.height*.81f);lineTo(size.width*.75f,size.height*.81f);lineTo(size.width*.75f,size.height*.95f);lineTo(size.width*.05f,size.height*.95f);close()}

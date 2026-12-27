@@ -65,8 +65,8 @@ internal fun Glyph(name: String, modifier: Modifier, color: Color = Ink, active:
                 "logo" -> {
                     line(Ink, shield, 1.15f)
                     translate(4f, 4f) { scale(.64f, .64f, Offset.Zero) {
-                        fill(Color(0xFF63B854), leaf)
-                        line(Forest, "M 3,21 Q 9,14 16,8", 1.15f)
+                        fill(Forest, leaf)
+                        line(Paper, "M 3,21 Q 9,14 16,8", 1.15f)
                     } }
                 }
                 "home" -> if (active) {
@@ -122,7 +122,7 @@ internal fun Sparkline(index: Int, modifier: Modifier) {
             lineTo(points.first().x, size.height)
             close()
         }
-        drawPath(area, Brush.verticalGradient(listOf(Color(0x5577DA68), Color(0x0077DA68))))
+        drawPath(area, Brush.verticalGradient(listOf(Color(0x5553D8C9), Color(0x0053D8C9))))
         drawPath(curve, Green, style = Stroke(size.height * .065f, cap = StrokeCap.Round))
         drawCircle(Color(0xFFF4FFF3), size.height * .18f, points.last())
         drawCircle(Green, size.height * .13f, points.last())
@@ -324,3 +324,4 @@ private fun DrawScope.district() {
         }
     }
 }
+

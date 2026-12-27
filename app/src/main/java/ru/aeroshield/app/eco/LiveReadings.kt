@@ -47,7 +47,7 @@ internal fun LiveReadings(openControls: () -> Unit) {
                 Label("Ресурс фильтра · " + if(connected && resource in 0..100) "$resource%" else "Нет данных",15)
             }
         }
-        if (state.optString("ble") == "error") Label(state.optString("bleErr","Ошибка Bluetooth"),14,color=androidx.compose.ui.graphics.Color(0xFFB91F20))
+        if (state.optString("ble") == "error") Label(state.optString("bleErr","Ошибка Bluetooth"),14,color=androidx.compose.ui.graphics.Color(0xFFFF8B87))
         TextButton(onClick = openControls) { Text("Перейти к подключению прибора") }
     }
 }

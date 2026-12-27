@@ -19,6 +19,9 @@ class TabSmokeTest {
     }
     @Test fun homeShowsDisconnectedReadingsAndBack() {
         rule.onNodeWithText("Воздух и дом").assertExists()
+        rule.onNodeWithContentDescription("Фотография Шатурской ГРЭС, предоставленная автором проекта").assertExists()
+        rule.onNodeWithText("Мониторинг качества воздуха").assertExists()
+        rule.onNodeWithText("24 станции в каталоге · демоданные").assertExists()
         tap("Открыть реальные показания")
         rule.onNodeWithText("Мой прибор").assertExists()
         rule.onNodeWithText("Bluetooth не подключён").assertExists()

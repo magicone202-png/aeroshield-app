@@ -2,6 +2,13 @@ package ru.aeroshield.app.eco
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import ru.aeroshield.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,7 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -36,15 +43,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.min
 
-internal val Paper = Color(0xFFF2F5EF)
-internal val Ink = Color(0xFF16352B)
-internal val Forest = Color(0xFF1F5A43)
-internal val Green = Color(0xFF17822C)
-internal val Mint = Color(0xFFE1EDDF)
-private val White = Color(0xFFFFFFFF)
-private val Edge = Color(0xFFD4E0D7)
-private val Muted = Color(0xFF525C54)
-private val Red = Color(0xFFB91F20)
+internal val Paper = Color(0xFF0B1726)
+internal val Ink = Color(0xFFE9F2FC)
+internal val Forest = Color(0xFF6CE0D5)
+internal val Green = Color(0xFF53D8C9)
+internal val Mint = Color(0xFF193A50)
+private val White = Color(0xFF142A40)
+private val Edge = Color(0xFF2C4B64)
+private val Muted = Color(0xFFA8BED2)
+private val Red = Color(0xFFFF8B87)
+internal fun engineeringColors() = darkColorScheme(
+    primary = Forest, onPrimary = Paper, background = Paper, onBackground = Ink,
+    surface = White, onSurface = Ink, surfaceVariant = Mint, onSurfaceVariant = Muted,
+    outline = Edge, secondary = Green, onSecondary = Paper, error = Red, onError = Paper
+)
 private val labels = listOf("Дом", "Советник", "Погода", "Эковклад", "Защита")
 private val icons = listOf("home", "leaf", "cloud", "sprout", "shield")
 
@@ -77,7 +89,7 @@ internal fun ApprovedDesign(openControls: () -> Unit, openStations: () -> Unit, 
     BackHandler(detail.isNotEmpty() || map || live || tab != 0) {
         when { detail.isNotEmpty() -> closeDetail(); map -> map = false; live -> live = false; else -> tab = 0 }
     }
-    MaterialTheme(colorScheme = lightColorScheme(primary = Forest, background = Paper)) {
+    MaterialTheme(colorScheme = engineeringColors()) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Paper), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.fillMaxSize()) {
                 Brand(detail.isNotEmpty() || map || live, if (live) "Прибор" else "Демо",
@@ -91,7 +103,7 @@ internal fun ApprovedDesign(openControls: () -> Unit, openStations: () -> Unit, 
                             detail.isNotEmpty() -> key(detail) { DetailPanel(detail, ledger, ::closeDetail, ::openDetail) }
                             map -> MapPage(house, { house = it }, ::openDetail)
                             tab == 0 && live -> LiveReadings(openControls)
-                            tab == 0 -> Home({ live = true }, openDemo)
+                            tab == 0 -> Home({ live = true }, openDemo, openStations)
                             tab == 1 -> Advisor(factIndex, { factIndex = (factIndex + 1) % facts.size }, openStations, windFromStation, { windFromStation = it }, weakWind, { weakWind = it }, ::openDetail)
                             tab == 2 -> Weather(water, { water = it }, ::openDetail)
                             tab == 3 -> Contribution(ledger, ::openDetail)
@@ -147,12 +159,12 @@ private fun Navigation(tab: Int, onTab: (Int) -> Unit) {
         verticalAlignment = Alignment.CenterVertically) {
         labels.forEachIndexed { index, label ->
             val active = tab == index
-            Column(Modifier.weight(1f).heightIn(min = 62.dp).padding(3.dp).clip(RoundedCornerShape(12.dp)).background(if (active) Forest else White).semantics { selected = active }
+            Column(Modifier.weight(1f).heightIn(min = 62.dp).padding(3.dp).clip(RoundedCornerShape(12.dp)).background(if (active) Color(0xFF245B80) else White).semantics { selected = active }
                 .clickable(role = Role.Tab) { onTab(index) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Glyph(icons[index], Modifier.size(24.dp), if (active) White else Ink, false)
+                Glyph(icons[index], Modifier.size(24.dp), if (active) Forest else Muted, false)
                 Spacer(Modifier.height(2.dp))
-                Text(label, color = if (active) White else Ink, fontSize = 11.sp,
+                Text(label, color = if (active) Ink else Muted, fontSize = 11.sp,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center)
             }
         }
@@ -163,7 +175,7 @@ private fun Navigation(tab: Int, onTab: (Int) -> Unit) {
 private fun Page(title: String, decoration: Boolean = false, subtitle: String? = null,
                  content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxWidth()) {
-        if (decoration) Illustration("branch", Modifier.align(Alignment.TopEnd).size(112.dp, 72.dp))
+        
         Column(Modifier.fillMaxWidth().padding(horizontal = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 24.dp else 16.dp)) {
             Column(Modifier.padding(start = 8.dp, top = 2.dp, bottom = 13.dp)) {
                 Label(title, 26, true)
@@ -182,60 +194,74 @@ internal fun Panel(modifier: Modifier = Modifier, color: Color = White, radius: 
 }
 
 @Composable
-private fun Home(openLive: () -> Unit, openDemo: () -> Unit) = Page("Воздух и дом", false,
-    "Шатура · учебная панель мониторинга") {
-    val overview: @Composable () -> Unit = {
-        Panel(color = Forest, border = Forest, radius = 22) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Label("Индекс качества воздуха", 16, true, Color.White, Modifier.weight(1f))
-                    Badge("ДЕМО", Color(0xFFDAEBD7), Forest)
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(9.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                            val inset = 6.dp.toPx()
-                            val top = androidx.compose.ui.geometry.Offset(inset, inset)
-                            val sz = androidx.compose.ui.geometry.Size(size.width - 2*inset, size.height - 2*inset)
-                            drawArc(Color.White.copy(alpha=.22f), -90f, 360f, false, top, sz, style=stroke)
-                            drawArc(Color(0xFFA8DF9A), -90f, 101f, false, top, sz, style=stroke)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Label("28", 43, true, Color.White)
-                            Label("индекс", 12, color=Color.White)
-                        }
-                    }
-                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                        Label("Хорошее", 23, true, Color.White)
-                        Label("Пример показаний. Не текущий замер.", 14, color=Color(0xFFE1EDDF))
-                    }
-                }
-                OutlinedButton(onClick=openLive, modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
-                    colors=ButtonDefaults.outlinedButtonColors(contentColor=Color.White),
-                    border=androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha=.65f))) {
-                    Text("Открыть реальные показания")
-                }
+private fun Home(openLive: () -> Unit, openDemo: () -> Unit, openStations: () -> Unit) =
+    Page("Воздух и дом", false, "Шатура · экологический мониторинг") {
+    Panel(radius = 20) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 400.dp else 250.dp)) {
+            Image(painterResource(R.drawable.shatura_station), contentDescription = "Фотография Шатурской ГРЭС, предоставленная автором проекта",
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+                Color(0xDD091522), Color(0x08091522), Color(0xE8091522)))))
+            Column(Modifier.align(Alignment.TopStart).padding(16.dp)) {
+                Label("Мониторинг качества воздуха", 25, true, Color.White)
+                Label("Шатурский городской округ", 14, color = Color(0xFFE0EDF5))
             }
-        }
-        Spacer(Modifier.height(12.dp))
-        Panel {
-            Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Glyph("fan", Modifier.size(36.dp), Forest)
-                    Label("Вентиляция и фильтр",18,true,modifier=Modifier.padding(start=10.dp))
-                }
-                Inline("wind","Клапан открыт · демо")
-                Inline("filter","Фильтр выключен · демо")
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                    Label("Ресурс фильтра",14);Label("68%",16,true,Forest)
-                }
-                Progress(.68f, Mint)
+            Row(Modifier.align(Alignment.BottomStart).padding(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Badge("ДЕМО", Forest, Paper)
+                Badge("Шатурская ГРЭС", Paper, Ink)
             }
         }
     }
+    Spacer(Modifier.height(12.dp))
+    val overview: @Composable () -> Unit = {
+        Panel(radius=20) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                    Label("Индекс качества воздуха", 16, true, modifier=Modifier.weight(1f))
+                    Badge("ДЕМО")
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Label("28", 49, true, Forest)
+                        Label("Хорошее", 16, true, Forest)
+                    }
+                    Column(Modifier.weight(1.7f)) {
+                        Label("Условная динамика за 24 часа", 12, color=Muted)
+                        Canvas(Modifier.fillMaxWidth().height(80.dp)) {
+                            repeat(4) { i -> val y=size.height*i/3; drawLine(Edge, Offset(0f,y),Offset(size.width,y),1.dp.toPx()) }
+                            val points=listOf(.32f,.42f,.28f,.47f,.38f,.51f,.69f,.55f,.34f,.45f,.40f)
+                            val path=Path()
+                            points.forEachIndexed { i,v -> val x=size.width*i/(points.size-1);val y=size.height*(1-v)
+                                if(i==0)path.moveTo(x,y) else path.lineTo(x,y) }
+                            val area=Path().apply { addPath(path);lineTo(size.width,size.height);lineTo(0f,size.height);close() }
+                            drawPath(area,Brush.verticalGradient(listOf(Forest.copy(alpha=.35f),Forest.copy(alpha=.02f))))
+                            drawPath(path,Forest,style=Stroke(2.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round))
+                        }
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                            Label("00:00",10,color=Muted);Label("12:00",10,color=Muted);Label("24:00",10,color=Muted)
+                        }
+                    }
+                }
+                Label("Пример показаний · не текущий замер", 13, color=Muted)
+                Action("Открыть реальные показания", Modifier.heightIn(min=48.dp), openLive, icon="gauge")
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Panel(Modifier.clickable(role=Role.Button, onClick=openStations)) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment=Alignment.CenterVertically) {
+                Glyph("map", Modifier.size(36.dp), Forest)
+                Column(Modifier.weight(1f).padding(horizontal=12.dp)) {
+                    Label("Станции мониторинга",18,true)
+                    Label("24 станции в каталоге · демоданные",13,color=Muted)
+                }
+                Glyph("chevron",Modifier.size(20.dp),Forest)
+            }
+        }
+
+    }
     val sensors: @Composable () -> Unit = {
-        Label("Показатели воздуха", 19, true)
+        Label("Основные показатели воздуха", 19, true)
         Label("Учебные значения и условные графики", 13, color=Muted)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -253,6 +279,21 @@ private fun Home(openLive: () -> Unit, openDemo: () -> Unit) = Page("Возду�
         }
     }
     AdaptiveSections(overview, sensors)
+        Spacer(Modifier.height(10.dp))
+        Panel {
+            Column(Modifier.padding(16.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Glyph("fan", Modifier.size(30.dp), Forest)
+                    Label("Вентиляция и фильтр",18,true,modifier=Modifier.padding(start=10.dp))
+                }
+                Inline("wind","Клапан открыт · демо")
+                Inline("filter","Фильтр выключен · демо")
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                    Label("Ресурс фильтра",14);Label("68%",16,true,Forest)
+                }
+                Progress(.68f, Mint)
+            }
+        }
 }
 
 @Composable
@@ -368,9 +409,9 @@ private fun Weather(water: Boolean, setWater: (Boolean) -> Unit, onDetail: (Stri
             }
         }
         val conditions: @Composable ()->Unit = {
-            Panel(Modifier.clickable(role=Role.Button){onDetail("Риск НМУ")}, color=Color(0xFFFFF1D2),border=Color(0xFFF3DDA9)) {
+            Panel(Modifier.clickable(role=Role.Button){onDetail("Риск НМУ")}, color=Color(0xFF30291F),border=Color(0xFF785B32)) {
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Label("Риск НМУ",20,true,Color(0xFF513607))
+                    Label("Риск НМУ",20,true,Color(0xFFFFCC80))
                     Label("Слабый ветер · учебная ситуация",15)
                     Label("Подробнее →",14,true,Forest)
                 }
@@ -460,7 +501,7 @@ private fun MaterialSummary(icon:String, title:String, count:String, note:String
 private fun Progress(fraction: Float, track: Color) {
     Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(track)) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight()
-            .clip(RoundedCornerShape(8.dp)).background(Brush.horizontalGradient(listOf(Forest, Color(0xFF4FB745)))))
+            .clip(RoundedCornerShape(8.dp)).background(Brush.horizontalGradient(listOf(Forest, Color(0xFF329CE8)))))
     }
 }
 
@@ -485,9 +526,9 @@ private fun Rows(items: List<Pair<String, String>>, onSelect: (String) -> Unit) 
 internal fun Action(text: String, modifier: Modifier = Modifier, onClick: () -> Unit,
                    color: Color = Forest, size: Int = 16, icon: String? = null) {
     Button(onClick=onClick, modifier=modifier.fillMaxWidth().heightIn(min=48.dp),
-        shape=RoundedCornerShape(14.dp), colors=ButtonDefaults.buttonColors(containerColor=color, contentColor=Color.White),
+        shape=RoundedCornerShape(14.dp), colors=ButtonDefaults.buttonColors(containerColor=color, contentColor=if(color==Forest) Paper else Color.White),
         contentPadding=PaddingValues(horizontal=14.dp,vertical=8.dp)) {
-        if(icon!=null){ Glyph(icon,Modifier.size(22.dp),Color.White);Spacer(Modifier.width(8.dp)) }
+        if(icon!=null){ Glyph(icon,Modifier.size(22.dp),if(color==Forest) Paper else Color.White);Spacer(Modifier.width(8.dp)) }
         Text(text, fontSize=size.sp, fontWeight=FontWeight.Bold, textAlign=TextAlign.Center)
     }
 }
@@ -498,7 +539,7 @@ private fun Safety(read: Boolean, onRead: () -> Unit, openMap: () -> Unit,
     Page("Моя безопасность", false, "Учебный режим · не реальное оповещение") {
         Action("Пульт диспетчера и телефон жителя", Modifier.heightIn(min=52.dp), openDemo)
         Spacer(Modifier.height(12.dp))
-        Panel(Modifier.heightIn(min=158.dp), Color(0xFFFFE2DE), border = Color(0xFFF1B6B1)) {
+        Panel(Modifier.heightIn(min=158.dp), Color(0xFF39252D), border = Color(0xFF85515A)) {
             Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     Glyph("alarm", Modifier.padding(top = 7.dp).size(43.dp), Red)
@@ -511,7 +552,7 @@ private fun Safety(read: Boolean, onRead: () -> Unit, openMap: () -> Unit,
                     }
                     Label("14:26", 12, color = Muted)
                 }
-                Button(onClick=onRead, enabled=!read, modifier=Modifier.fillMaxWidth().heightIn(min=48.dp), colors=ButtonDefaults.buttonColors(containerColor=Red)) { Text(if (read) "Прочитано" else "Я прочитал(а)") }
+                Button(onClick=onRead, enabled=!read, modifier=Modifier.fillMaxWidth().heightIn(min=48.dp), colors=ButtonDefaults.buttonColors(containerColor=Red,contentColor=Paper)) { Text(if (read) "Прочитано" else "Я прочитал(а)") }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -547,9 +588,9 @@ private fun Safety(read: Boolean, onRead: () -> Unit, openMap: () -> Unit,
                             }
                         })
                     Spacer(Modifier.width(7.dp))
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(Color(0xFF358B4C))
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(Forest)
                         .clickable(role = Role.Button, onClickLabel = "Отправить", onClick = onSend),
-                        contentAlignment = Alignment.Center) { Glyph("send", Modifier.size(20.dp), White) }
+                        contentAlignment = Alignment.Center) { Glyph("send", Modifier.size(20.dp), Paper) }
                 }
             }
         }
@@ -585,7 +626,7 @@ private fun MapPage(house: Int, select: (Int) -> Unit, detail: (String) -> Unit)
                 Box(Modifier.offset(maxWidth * (x / 338f), y.dp).size(38.dp, 52.dp)
                     .clickable(onClickLabel = "Дом " + id) { select(id) }, contentAlignment = Alignment.TopCenter) {
                     Glyph("marker", Modifier.fillMaxSize(), Forest, house == id)
-                    Label(id.toString(), 20, true, if (house == id) White else Forest, Modifier.padding(top = 7.dp))
+                    Label(id.toString(), 20, true, if (house == id) Paper else Color(0xFF173344), Modifier.padding(top = 7.dp))
                 }
             }
         }

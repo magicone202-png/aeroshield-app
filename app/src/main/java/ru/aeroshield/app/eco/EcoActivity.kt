@@ -22,11 +22,10 @@ class EcoActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val background = Color.rgb(243, 246, 239)
+        val background = Color.rgb(11, 23, 38)
         window.statusBarColor = background
         window.navigationBarColor = background
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.decorView.systemUiVisibility = 0
         if (intent.getBooleanExtra("stationGuide", false)) {
             showStationGuide()
             return
@@ -83,8 +82,8 @@ class EcoActivity : ComponentActivity() {
         val back = Button(this).apply {
             text = "← В АэроЩит-ГО"
             isAllCaps = false
-            setTextColor(Color.rgb(23, 60, 51))
-            setBackgroundColor(Color.rgb(233, 244, 237))
+            setTextColor(Color.rgb(108, 224, 213))
+            setBackgroundColor(Color.rgb(20, 42, 64))
             setOnClickListener { finish() }
         }
         val layout = LinearLayout(this).apply {
