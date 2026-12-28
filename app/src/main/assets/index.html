@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="ui-version" content="17">
+<meta name="ui-version" content="18">
 <!-- AEROSHIELD_UI: этот файл приложение скачивает с GitHub как обновление экранов -->
 <title>АэроЩит-ГО</title>
 <style>
@@ -125,7 +125,8 @@ label{display:block;margin-top:10px;font-size:13px;color:var(--mut)}
 /* ===== Настройки и сеть ===== */
 var NATIVE=!!window.Android;
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
-var CFG={base:ls('base')!=null?ls('base'):'http://172.20.10.9',pinS:ls('pinS')||'1234',pinR:ls('pinR')||'7777'};
+var savedBase=ls('base'); if(!savedBase||/^http:\/\/172\.20\.10\./.test(savedBase)){savedBase='http://192.168.4.1';ls('base',savedBase);ls('kS','');ls('kR','');}
+var CFG={base:savedBase,pinS:ls('pinS')||'1234',pinR:ls('pinR')||'7777'};
 var TAB=ls('tab')||'res', KS=ls('kS')||'', KR=ls('kR')||'';
 var CB={},cbn=0;
 window.__net=function(id,code,text){var f=CB[id];delete CB[id];if(f)f(code,text)};
@@ -335,11 +336,11 @@ function resHtml(inPhone){
 /* ===== Настройки ===== */
 function cfgHtml(){
   return '<section class="card"><h2>Настройки</h2><form id="cf">'+
-   '<label>Адрес прибора 1 (пульт станции)<input name="base" value="'+esc(CFG.base)+'" autocapitalize="off" placeholder="http://172.20.10.9"></label>'+
+   '<label>Адрес контроллера ESP32-C3<input name="base" value="'+esc(CFG.base)+'" autocapitalize="off" placeholder="http://192.168.4.1"></label>'+
    '<label>PIN работника станции<input name="pinS" value="'+esc(CFG.pinS)+'" inputmode="numeric"></label>'+
    '<label>PIN жителя<input name="pinR" value="'+esc(CFG.pinR)+'" inputmode="numeric"></label>'+
    '<div class="row" style="margin-top:14px"><button class="btn sig">Сохранить</button><button class="btn gh" type="button" data-a="cfg">Закрыть</button></div></form>'+
-   '<p class="note">Адрес прибора 1 показан в мониторе порта Arduino и на его веб‑пульте. Если телефон раздаёт Wi‑Fi сам, адрес обычно начинается с 172.20.10.</p></section>';
+   '<p class="note">Подключите планшет и телефон к Wi-Fi AeroShield-GO (пароль AeroShield2027). Интернет не нужен: адрес контроллера 192.168.4.1. На iPhone откройте http://192.168.4.1 в Safari.</p></section>';
 }
 
 /* ===== Отрисовка ===== */
