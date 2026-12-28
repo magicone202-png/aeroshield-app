@@ -155,7 +155,7 @@ function vib(ms){if(NATIVE)Android.vibrate(ms);else try{navigator.vibrate(ms)}ca
 
 /* ===== Данные ===== */
 var S=null, R=null, N={}, prevS=null, alerts=[], pick=-1, busy=false, cfgOpen=false, lastRing=0;
-var stationPolling=false,resPolling=false,configGeneration=0,ackSending=false;
+var stationPolling=false,resPolling=false,configGeneration=0,ackSending=false,stationRefreshBusy=false,stationPollPromise=null;
 function validAlarm(j){
   return !!j&&(j.on===true||j.on===false||j.on===0||j.on===1)&&(!j.on||(Number.isInteger(j.kind)&&j.kind>=0&&j.kind<KINDS.length&&[0,1,2].includes(j.ack)&&Number.isFinite(j.seq)));
 }
@@ -163,7 +163,7 @@ function validStation(j){
   return !!j&&validAlarm(j.alarm)&&Number.isFinite(j.co)&&Number.isFinite(j.danger)&&j.danger>0&&[0,1,2].includes(j.lvl)&&Array.isArray(j.ev);
 }
 function pollStation(){
-  if(stationPolling)return;
+  if(stationPolling)return stationPollPromise;
   stationPolling=true;var gen=configGeneration;
   var p=KS?req('GET','/api/state',{k:KS}).then(function(r){
     if(gen!==configGeneration)return;
@@ -171,7 +171,22 @@ function pollStation(){
     if(r.code==200&&validStation(r.json)){detect(r.json);S=r.json;S._ok=Date.now();S._lost=false}
     else if(S)S._lost=true;
   }):login(CFG.pinS).then(function(k){if(gen===configGeneration&&k){KS=k;ls('kS',k)}});
-  p.catch(function(){if(gen===configGeneration&&S)S._lost=true}).finally(function(){stationPolling=false});
+  stationPollPromise=p.catch(function(){if(gen===configGeneration&&S)S._lost=true}).finally(function(){stationPolling=false});
+  return stationPollPromise;
+}
+async function refreshStation(){
+  if(stationRefreshBusy)return;
+  stationRefreshBusy=true;draw();
+  var gen=configGeneration;
+  try{
+    if(stationPollPromise)await stationPollPromise;
+    if(gen!==configGeneration)return;
+    KS='';ls('kS','');if(S)S._lost=true;
+    await pollStation();
+    if(gen!==configGeneration)return;
+    if(KS)await pollStation();
+    if(gen===configGeneration)toast(S&&!S._lost&&Date.now()-S._ok<=6000?'Связь с пультом восстановлена':'Связь не найдена. Проверьте Wi-Fi, адрес и PIN диспетчера.');
+  }finally{stationRefreshBusy=false;draw()}
 }
 function pollRes(){
   if(resPolling)return;
@@ -238,8 +253,10 @@ function deviceHtml(){
     (NATIVE ? '<button class="btn sig" data-a="'+(ready?'bleoff':'blescan')+'"'+(busyBle?' disabled':'')+'>'+(ready?'Отключить':'Найти прибор')+'</button>':'')+
     '<p><button class="btn gh" data-d="alerts">Оповещения жителей</button></p></section>';
 }
+var REAL_HOUSES=['ул. Войкова, 10','ул. Войкова, 13/4','ул. Войкова, 20/5'];
+function realMapList(){return '<section class="card"><h2>Дома района · Яндекс Карты</h2><p class="mut">Публичные адреса. Открываются онлайн; реальные датчики и квартиры не привязаны к этим домам.</p>'+REAL_HOUSES.map(function(a,i){return '<button class="btn gh" data-a="realMap'+i+'">'+esc(a)+'</button>'}).join(' ')+'</section>'}
 function dispatchMap(){
-  return '<div class="dispatch-layout"><section class="dispatch-map" aria-label="Условная схема района Шатуры">'+
+  return realMapList()+'<div class="dispatch-layout"><section class="dispatch-map" aria-label="Условная схема района Шатуры">'+
     (NATIVE?'<img src="file:///android_asset/dispatcher-map.webp" alt="">':'')+
     '<p class="note">Схема района</p>'+[[2,37,38],[3,73,28],[4,73,64]].map(function(p){
       return '<button class="dispatch-pin" data-house="'+p[0]+'" aria-label="Дом '+p[0]+'" aria-pressed="'+(dispatchHouse===p[0])+'" style="left:'+p[1]+'%;top:'+p[2]+'%">'+p[0]+'</button>';
@@ -254,7 +271,7 @@ function dispatchSensors(){
 function stationHtml(compact){
   var intro='<h1 class="dispatch-head">Пульт диспетчера</h1><p class="mut" style="margin:0">АэроЩит-ГО · Шатура</p>';
   var stale=!S||S._lost||Date.now()-S._ok>6000;
-  intro+='<div class="row"><span class="chip '+(stale?'off':'on')+'"><i></i>'+(stale?'Нет связи с пультом':'Пульт на связи')+'</span></div>';
+  intro+='<div class="row"><span class="chip '+(stale?'off':'on')+'"><i></i>'+(stale?'Нет связи с пультом':'Пульт на связи')+'</span><button class="btn gh" data-a="refreshStation"'+(stationRefreshBusy?' disabled':'')+'>'+(stationRefreshBusy?'Подключение…':'Обновить связь')+'</button></div>';
   if(!compact){
     intro+='<nav class="dispatch-nav" aria-label="Пульт диспетчера">'+[['map','Карта домов'],['sensors','Квартиры и датчики'],['alerts','Оповещения']].map(function(t){
       return '<button class="btn gh" data-d="'+t[0]+'"'+(dispatchTab===t[0]?' aria-current="page"':'')+'>'+t[1]+'</button>';
@@ -299,6 +316,7 @@ function resHtml(inPhone){
   var link=NATIVE&&N.watching?N.linkOk:(R&&!R._lost&&Date.now()-R._ok<6000);
   h+='<section class="card" style="text-align:center;padding:22px 14px"><div style="font-size:42px">'+(j&&j.on?'🔴':link?'🟢':'⚪')+'</div><h2 style="font-size:20px;margin:6px 0">'+(j&&j.on?KINDS[j.kind][0]:link?'Тревог нет':'Нет связи с пультом')+'</h2><div class="mut">'+(j&&j.on&&j.ack==1?(j.kind===0?'Вы отметились в укрытии. Ждите сигнала отбоя.':'Получение подтверждено. Ждите официальных указаний.'):link?'Связь с пультом станции есть.':'Подключите телефон к Wi‑Fi станции (точка «iPhone (Валерия)»).')+'</div></section>';
   if(!inPhone){
+    h+=realMapList();
     h+=wxHtml();
     var w=N.watching;
     h+='<section class="card"><h2>Фоновая охрана</h2><div class="mut" style="font-size:14px">'+(w?'Включена. Тревога зазвучит, даже если телефон заблокирован или приложение свёрнуто.':'Выключена. Сигнал прозвучит, только пока приложение открыто.')+'</div>'+
@@ -376,6 +394,8 @@ document.addEventListener('click',function(e){
   var a=d.a;
   if(TAB==='demo'&&a&&a.indexOf('demoStart')===0){var h=Number($('demoHouse').value);if(!Number.isInteger(h)||h<1||h>99999){toast('Введите номер дома');return}demoHouse=h;demoAlarm={on:true,kind:Number(a.slice(-1)),house:h,test:true,ack:0,at:Date.now()/1000};demoLog.unshift('Тест: дом '+h+' · '+KINDS[demoAlarm.kind][0]);draw();return}
   if(TAB==='demo'&&a==='demoClear'){demoLog.unshift('Отбой теста');demoAlarm=null;draw();return}
+  if(a==='refreshStation'&&TAB==='station'){refreshStation();return}
+  if(a&&a.indexOf('realMap')===0){var i=Number(a.slice(7));var address=REAL_HOUSES[i];if(address){var url='https://yandex.ru/maps/?text='+encodeURIComponent('Московская область, Шатура, '+address);if(NATIVE)Android.openUrl(url);else window.open(url,'_blank','noopener')}return}
   if(a=='cfg'){cfgOpen=!cfgOpen;draw();return}
   if(a=='help'){slideN=0;drawIntro();return}
   if(a=='intronext'){if(slideN<SLIDES.length-1)slideN++;drawIntro();return}

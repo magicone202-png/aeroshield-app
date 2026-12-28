@@ -88,7 +88,7 @@ class EcoActivity : ComponentActivity() {
         }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(back, LinearLayout.LayoutParams(-1, -2))
+            addView(back, LinearLayout.LayoutParams(-1, (40 * resources.displayMetrics.density).toInt()))
             addView(guide, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         screen = guide

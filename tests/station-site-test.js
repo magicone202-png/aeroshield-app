@@ -10,6 +10,10 @@ const window={addEventListener(){},scrollTo(){},devicePixelRatio:1};
 const ctx=vm.createContext({document,window,requestAnimationFrame:f=>f(),setTimeout:f=>f(),setInterval:()=>0,console});
 vm.runInContext(js,ctx);window.onload();
 const ev=s=>vm.runInContext(s,ctx);
+assert(html.includes('Лестница Наук'));
+assert(!html.includes('Наука, творчество, духовность'));
+for(const photo of ['project-photos/forum-governor.webp','project-photos/forum-team.webp']){ assert(html.includes(photo)); assert(fs.existsSync(path.join(root,photo))); }
+assert(html.includes('setTimeout(hideDemoNotice, 30000)'));
 assert.equal(ev('Object.keys(stationsData).length'),24);
 assert.equal(ev('Object.values(stationsData).filter(s=>s.photo).length'),9);
 for(const photo of ev('Object.values(stationsData).map(s=>s.photo).filter(Boolean)')) assert(fs.existsSync(path.join(root,photo)));

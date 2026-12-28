@@ -98,7 +98,7 @@ internal fun ApprovedDesign(openControls: () -> Unit, openStations: () -> Unit, 
                 val scroll = key(tab, map, live, detail) { rememberScrollState() }
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(bottom = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.widthIn(max = 1000.dp).fillMaxWidth()) {
+                    Box((if (tab == 0 && !live && !map && detail.isEmpty()) Modifier else Modifier.widthIn(max = 1000.dp)).fillMaxWidth()) {
                         when {
                             detail.isNotEmpty() -> key(detail) { DetailPanel(detail, ledger, ::closeDetail, ::openDetail) }
                             map -> MapPage(house, { house = it }, ::openDetail)
@@ -129,16 +129,16 @@ internal fun Label(text: String, size: Int, bold: Boolean = false, color: Color 
 
 @Composable
 private fun Brand(back: Boolean, mode: String, onBack: () -> Unit, onMode: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 6.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (back) {
             Box(Modifier.size(48.dp).clickable(onClickLabel = "Назад", onClick = onBack),
                 contentAlignment = Alignment.Center) { Glyph("back", Modifier.size(19.dp)) }
             Spacer(Modifier.width(6.dp))
         }
-        Glyph("logo", Modifier.size(39.dp), Forest)
+        Glyph("logo", Modifier.size(29.dp), Forest)
         Spacer(Modifier.width(7.dp))
-        Column(Modifier.weight(1f)) { Label("АэроЩит-ГО", 21, true); Label("Шатурский округ", 12, color = Muted) }
+        Column(Modifier.weight(1f)) { Label("АэроЩит-ГО", 17, true); Label("Шатурский округ", 10, color = Muted) }
         Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Переключить демо и прибор", onClick = onMode), contentAlignment = Alignment.Center) {
             Badge(mode)
         }
@@ -177,8 +177,8 @@ private fun Page(title: String, decoration: Boolean = false, subtitle: String? =
     Box(Modifier.fillMaxWidth()) {
         
         Column(Modifier.fillMaxWidth().padding(horizontal = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 24.dp else 16.dp)) {
-            Column(Modifier.padding(start = 8.dp, top = 2.dp, bottom = 13.dp)) {
-                Label(title, 26, true)
+            Column(Modifier.padding(start = 8.dp, top = 2.dp, bottom = 8.dp)) {
+                Label(title, 22, true)
                 if (subtitle != null) Label(subtitle, 16, color = Muted)
             }
             content()
@@ -195,9 +195,12 @@ internal fun Panel(modifier: Modifier = Modifier, color: Color = White, radius: 
 
 @Composable
 private fun Home(openLive: () -> Unit, openDemo: () -> Unit, openStations: () -> Unit) =
-    Page("Воздух и дом", false, "Шатура · экологический мониторинг") {
-    Panel(radius = 20) {
-        BoxWithConstraints(Modifier.fillMaxWidth().height(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 400.dp else 250.dp)) {
+    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.padding(horizontal=16.dp, vertical=4.dp)) {
+        Label("Воздух и дом",22,true)
+        Label("Шатура · экологический мониторинг",14,color=Muted)
+    }
+        BoxWithConstraints(Modifier.fillMaxWidth().height(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 240.dp else 230.dp)) {
             Image(painterResource(R.drawable.shatura_station), contentDescription = "Фотография Шатурской ГРЭС, предоставленная автором проекта",
                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
@@ -212,7 +215,7 @@ private fun Home(openLive: () -> Unit, openDemo: () -> Unit, openStations: () ->
                 Badge("Шатурская ГРЭС", Paper, Ink)
             }
         }
-    }
+    Column(Modifier.fillMaxWidth().padding(horizontal=16.dp)) {
     Spacer(Modifier.height(12.dp))
     val overview: @Composable () -> Unit = {
         Panel(radius=20) {
@@ -294,6 +297,7 @@ private fun Home(openLive: () -> Unit, openDemo: () -> Unit, openStations: () ->
                 Progress(.68f, Mint)
             }
         }
+    }
 }
 
 @Composable
@@ -333,8 +337,8 @@ private fun Advisor(index: Int, refresh: () -> Unit, openStations: () -> Unit, w
     Spacer(Modifier.height(12.dp))
     Panel {
         Column(Modifier.fillMaxWidth()) {
-            ReferenceArt("window", Modifier.fillMaxWidth().heightIn(max=300.dp).aspectRatio(1.12f), "Иллюстрация вида из окна на станцию")
-            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            Image(painterResource(R.drawable.shatura_station), contentDescription="Реальная фотография Шатурской ГРЭС, предоставленная автором", modifier=Modifier.fillMaxWidth().height(if(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=600) 160.dp else 185.dp), contentScale=ContentScale.Crop)
+            Column(Modifier.fillMaxWidth().background(White).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Label("Совет по проветриванию",24,true)
                 Label("Учебный режим · выберите условия",15)
                 androidx.compose.material3.FilterChip(selected=windFromStation,onClick={setWind(!windFromStation)},label={Text("Ветер со стороны ГРЭС")})
@@ -614,7 +618,29 @@ private fun Bubble(text: String, outgoing: Boolean, modifier: Modifier = Modifie
 }
 
 @Composable
+private fun RealMapAddresses() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val addresses = listOf("ул. Войкова, 10", "ул. Войкова, 13/4", "ул. Войкова, 20/5")
+    Panel {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            Label("Дома района · Яндекс Карты", 18, true)
+            Label("Публичные адреса. Датчики и квартиры не привязаны к этим домам; карта открывается онлайн.", 12, color=Muted)
+            addresses.forEach { address ->
+                OutlinedButton(onClick={
+                    val url="https://yandex.ru/maps/?text="+android.net.Uri.encode("Московская область, Шатура, "+address)
+                    try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                    catch (_: android.content.ActivityNotFoundException) { android.widget.Toast.makeText(context,"Нет приложения для открытия карты",android.widget.Toast.LENGTH_SHORT).show() }
+                }, modifier=Modifier.fillMaxWidth()) { Text(address) }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MapPage(house: Int, select: (Int) -> Unit, detail: (String) -> Unit) = Page("Карта домов") {
+    RealMapAddresses()
+    Spacer(Modifier.height(10.dp))
+    Label("Учебная схема домов",16,true)
     Panel(Modifier.height(274.dp), Color(0xFFBDD48E)) {
         Illustration("district", Modifier.fillMaxSize())
         Box(Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(20.dp))

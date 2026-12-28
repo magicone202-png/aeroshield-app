@@ -57,3 +57,16 @@ ctx.actx=null;
 let start=script.indexOf('function beep(');vm.runInContext(script.slice(start,script.indexOf('\n',start)),ctx);
 ctx.beep(0);assert.strictEqual(sounds,0);ctx.beep(3,988);assert.strictEqual(sounds,3);
 console.log('Audio unlock is silent');
+
+
+// A reconnect must refresh only the dispatcher session and pull current state.
+(async()=>{
+ const calls=[]; const rc={Date, Number, Math, console, Promise, S:null, KS:'old', KR:'resident-token', stationPolling:false, stationPollPromise:null, stationRefreshBusy:false, configGeneration:0, CFG:{pinS:'1234'}, draw(){}, toast(){}, ls(){}, detect(){}, validStation:ctx.validStation,
+ login:async()=>{calls.push('login');return 'new'},
+ req:async(method,url,data)=>{calls.push(url);assert.equal(data.k,'new');return {code:200,json:{alarm:{on:false},co:1,danger:50,lvl:0,ev:[]}}}};
+ vm.createContext(rc);
+ vm.runInContext(script.slice(script.indexOf('function pollStation('),script.indexOf('function pollRes(')),rc);
+ await rc.refreshStation();
+ assert.deepEqual(calls,['login','/api/state']);assert.equal(rc.KR,'resident-token');assert.equal(rc.KS,'new');assert.equal(rc.S._lost,false);assert.equal(rc.stationRefreshBusy,false);
+ console.log('Dispatcher reconnect preserves resident session and fetches fresh state');
+})().catch(err=>{console.error(err);process.exitCode=1;});
