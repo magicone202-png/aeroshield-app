@@ -49,6 +49,8 @@ public final class Ble {
     private BluetoothLeScanner scanner;
     private volatile boolean wantConnected = false;
     private int scanGeneration;
+    private int retryCount;
+    private final Runnable retry = () -> { if (wantConnected && gatt == null) scan(); };
 
     private Ble(Context c) { ctx = c; }
 
@@ -63,7 +65,8 @@ public final class Ble {
             BluetoothAdapter a = adapter();
             if (a == null) { fail("На телефоне нет Bluetooth"); return; }
             if (!a.isEnabled()) { fail("Включите Bluetooth на телефоне"); return; }
-            disconnect();
+            if ("on".equals(Hub.bleState) || "link".equals(Hub.bleState) || "scan".equals(Hub.bleState)) return;
+            main.removeCallbacks(retry);
             wantConnected = true;
             scanner = a.getBluetoothLeScanner();
             if (scanner == null) { fail("Bluetooth LE сейчас недоступен"); return; }
@@ -127,9 +130,7 @@ public final class Ble {
                 if (gatt == g) gatt = null;
                 Hub.bleState = "off";
                 // связь пропала сама — пробуем вернуть через 3 секунды
-                if (wantConnected) main.postDelayed(() -> {
-                    if (wantConnected && gatt == null && "off".equals(Hub.bleState)) scan();
-                }, 3000);
+                scheduleRetry();
             }
         }
 
@@ -159,6 +160,8 @@ public final class Ble {
                 connectionFailed(g, "Прибор отклонил подписку на показания");
                 return;
             }
+            retryCount = 0;
+            main.removeCallbacks(retry);
             Hub.bleState = "on";
             Hub.bleError = "";
             if (Hub.alarmOn && Hub.ack != 1) main.postDelayed(() -> {
@@ -207,13 +210,17 @@ public final class Ble {
 
     private void connectionFailed(BluetoothGatt g, String message) {
         if (g != gatt) return;
-        disconnect();
+        gatt = null; rx = null;
+        try { g.disconnect(); g.close(); } catch (Exception ignored) {}
+        clearReadings();
         fail(message);
     }
 
     public void disconnect() {
         ++scanGeneration;
         wantConnected = false;
+        retryCount = 0;
+        main.removeCallbacks(retry);
         stopScan();
         BluetoothGatt g = gatt;
         gatt = null; rx = null;
@@ -229,8 +236,15 @@ public final class Ble {
         Hub.warm = false;
     }
 
+    private void scheduleRetry() {
+        main.removeCallbacks(retry);
+        if (wantConnected) main.postDelayed(retry, Math.min(30000L, 3000L * (1L + retryCount++)));
+    }
+
     private void fail(String msg) {
+        stopScan();
         Hub.bleState = "error";
         Hub.bleError = msg;
+        scheduleRetry();
     }
 }

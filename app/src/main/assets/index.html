@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="ui-version" content="16">
+<meta name="ui-version" content="17">
 <!-- AEROSHIELD_UI: этот файл приложение скачивает с GitHub как обновление экранов -->
 <title>АэроЩит-ГО</title>
 <style>
@@ -271,7 +271,8 @@ function dispatchSensors(){
 function stationHtml(compact){
   var intro='<h1 class="dispatch-head">Пульт диспетчера</h1><p class="mut" style="margin:0">АэроЩит-ГО · Шатура</p>';
   var stale=!S||S._lost||Date.now()-S._ok>6000;
-  intro+='<div class="row"><span class="chip '+(stale?'off':'on')+'"><i></i>'+(stale?'Нет связи с пультом':'Пульт на связи')+'</span><button class="btn gh" data-a="refreshStation"'+(stationRefreshBusy?' disabled':'')+'>'+(stationRefreshBusy?'Подключение…':'Обновить связь')+'</button></div>';
+  intro+='<div class="row"><span class="chip '+(stale?'off':'on')+'"><i></i>'+(stale?'Нет связи с пультом (Wi-Fi)':'Пульт на связи (Wi-Fi)')+'</span><button class="btn gh" data-a="refreshStation"'+(stationRefreshBusy?' disabled':'')+'>'+(stationRefreshBusy?'Подключение…':'Обновить связь')+'</button></div>';
+  intro+='<p class="mut">Контроллер Bluetooth: '+(N.ble==='on'?'подключён':N.ble==='scan'||N.ble==='link'?'подключение…':'не подключён')+'. Связь с пультом проверяется отдельно.</p>';
   if(!compact){
     intro+='<nav class="dispatch-nav" aria-label="Пульт диспетчера">'+[['map','Карта домов'],['sensors','Квартиры и датчики'],['alerts','Оповещения']].map(function(t){
       return '<button class="btn gh" data-d="'+t[0]+'"'+(dispatchTab===t[0]?' aria-current="page"':'')+'>'+t[1]+'</button>';
