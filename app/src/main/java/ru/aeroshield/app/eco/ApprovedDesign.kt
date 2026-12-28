@@ -624,11 +624,10 @@ private fun RealMapAddresses() {
     Panel {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Label("Дома района · Яндекс Карты", 18, true)
-            Label("Публичные адреса. Датчики и квартиры не привязаны к этим домам; карта открывается онлайн.", 12, color=Muted)
-            addresses.forEach { address ->
+            Label("Публичные адреса. Датчики и квартиры не привязаны к этим домам; карта открывается внутри приложения при наличии интернета.", 12, color=Muted)
+            addresses.forEachIndexed { index, address ->
                 OutlinedButton(onClick={
-                    val url="https://yandex.ru/maps/?text="+android.net.Uri.encode("Московская область, Шатура, "+address)
-                    try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                    try { context.startActivity(android.content.Intent(context, EcoActivity::class.java).putExtra("realHouseIndex", index)) }
                     catch (_: android.content.ActivityNotFoundException) { android.widget.Toast.makeText(context,"Нет приложения для открытия карты",android.widget.Toast.LENGTH_SHORT).show() }
                 }, modifier=Modifier.fillMaxWidth()) { Text(address) }
             }

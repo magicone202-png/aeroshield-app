@@ -15,7 +15,7 @@ assert(!html.includes('Наука, творчество, духовность'))
 for(const photo of ['project-photos/forum-governor.webp','project-photos/forum-team.webp']){ assert(html.includes(photo)); assert(fs.existsSync(path.join(root,photo))); }
 assert(html.includes('setTimeout(hideDemoNotice, 30000)'));
 assert.equal(ev('Object.keys(stationsData).length'),24);
-assert.equal(ev('Object.values(stationsData).filter(s=>s.photo).length'),9);
+assert.equal(ev('Object.values(stationsData).filter(s=>s.photo).length'),21);
 for(const photo of ev('Object.values(stationsData).map(s=>s.photo).filter(Boolean)')) assert(fs.existsSync(path.join(root,photo)));
 assert.equal((document.getElementById('stationsGrid').innerHTML.match(/class="station-card"/g)||[]).length,24);
 const counts=['normalCount','warningCount','exceedCount'].reduce((n,k)=>n+Number(document.getElementById(k).innerHTML),0);assert.equal(counts,24);
@@ -26,3 +26,4 @@ ev("openStationModal('shatura')");assert(document.getElementById('stationModal')
 ev('closeStationModal()');assert(!document.getElementById('stationModal').classList.values.has('active'));
 ev('refreshAllData()');assert(!document.getElementById('refreshBtn').disabled);
 console.log('PASS: offline assets, 24 stations, all five site tabs, search, charts, modal, schematic, refresh');
+

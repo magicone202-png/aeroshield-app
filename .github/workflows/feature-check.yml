@@ -22,16 +22,8 @@ jobs:
       - run: gradle testDebugUnitTest assembleDebug assembleDebugAndroidTest --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: AeroShield-GO-1.23-apk
+          name: AeroShield-GO-1.24-apk
           path: app/build/outputs/apk/debug/app-debug.apk
-      - name: Publish test APK
-        if: github.ref == 'refs/heads/feature/visual-match'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk AeroShield-GO-1.23-contest.apk
-          gh release create "v1.23-contest-${GITHUB_RUN_NUMBER}" AeroShield-GO-1.23-contest.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "АэроЩит-ГО 1.23 — конкурсная сборка" --notes "Компактная шапка, полноширинная фотография ГРЭС, читаемый советник, материалы форума и повторное подключение диспетчера. Добавлены ссылки на публичные адреса в Яндекс Картах. Все показатели сайта демонстрационные. Автоматические модульные тесты и сборка APK; статус проверки экранов смотрите в Actions."
-
 
   ui-smoke:
     runs-on: ubuntu-latest
@@ -65,3 +57,26 @@ jobs:
         with:
           name: AeroShield-UI-test-results
           path: build/qa/
+
+  publish:
+    needs: [verify, ui-smoke]
+    if: github.ref == 'refs/heads/feature/visual-match'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: AeroShield-GO-1.24-apk
+      - name: Publish verified Latest Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/feature/visual-match" --jq .object.sha)" = "$GITHUB_SHA"
+          if gh release view v1.24 >/dev/null 2>&1; then
+            echo "v1.24 already exists; preserving the published release."
+            exit 0
+          fi
+          cp app-debug.apk AeroShield-GO-1.24.apk
+          gh release create v1.24 AeroShield-GO-1.24.apk --target "$GITHUB_SHA" --latest --title "АэроЩит-ГО 1.24" --notes "Реальные фотографии станций с указанием авторов, встроенный экран Яндекс Карт для публичных адресов Шатуры, обновлённый интерфейс и повторное подключение диспетчера. Данные экомониторинга учебные; физическое оборудование проверяется отдельно."
+          gh release view v1.24 --json isPrerelease,isDraft,assets,url

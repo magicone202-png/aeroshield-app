@@ -254,7 +254,7 @@ function deviceHtml(){
     '<p><button class="btn gh" data-d="alerts">Оповещения жителей</button></p></section>';
 }
 var REAL_HOUSES=['ул. Войкова, 10','ул. Войкова, 13/4','ул. Войкова, 20/5'];
-function realMapList(){return '<section class="card"><h2>Дома района · Яндекс Карты</h2><p class="mut">Публичные адреса. Открываются онлайн; реальные датчики и квартиры не привязаны к этим домам.</p>'+REAL_HOUSES.map(function(a,i){return '<button class="btn gh" data-a="realMap'+i+'">'+esc(a)+'</button>'}).join(' ')+'</section>'}
+function realMapList(){return '<section class="card"><h2>Дома района · Яндекс Карты</h2><p class="mut">Публичные адреса. Карта открывается в приложении онлайн; реальные датчики и квартиры не привязаны к этим домам.</p>'+REAL_HOUSES.map(function(a,i){return '<button class="btn gh" data-a="realMap'+i+'">'+esc(a)+'</button>'}).join(' ')+'</section>'}
 function dispatchMap(){
   return realMapList()+'<div class="dispatch-layout"><section class="dispatch-map" aria-label="Условная схема района Шатуры">'+
     (NATIVE?'<img src="file:///android_asset/dispatcher-map.webp" alt="">':'')+
@@ -395,7 +395,7 @@ document.addEventListener('click',function(e){
   if(TAB==='demo'&&a&&a.indexOf('demoStart')===0){var h=Number($('demoHouse').value);if(!Number.isInteger(h)||h<1||h>99999){toast('Введите номер дома');return}demoHouse=h;demoAlarm={on:true,kind:Number(a.slice(-1)),house:h,test:true,ack:0,at:Date.now()/1000};demoLog.unshift('Тест: дом '+h+' · '+KINDS[demoAlarm.kind][0]);draw();return}
   if(TAB==='demo'&&a==='demoClear'){demoLog.unshift('Отбой теста');demoAlarm=null;draw();return}
   if(a==='refreshStation'&&TAB==='station'){refreshStation();return}
-  if(a&&a.indexOf('realMap')===0){var i=Number(a.slice(7));var address=REAL_HOUSES[i];if(address){var url='https://yandex.ru/maps/?text='+encodeURIComponent('Московская область, Шатура, '+address);if(NATIVE)Android.openUrl(url);else window.open(url,'_blank','noopener')}return}
+  if(a&&a.indexOf('realMap')===0){var i=Number(a.slice(7));var address=REAL_HOUSES[i];if(address){var url='https://yandex.ru/maps/?text='+encodeURIComponent('Московская область, Шатура, '+address);if(NATIVE&&typeof Android.openRealHouseMap==="function")Android.openRealHouseMap(i);else if(NATIVE)Android.openUrl(url);else window.open(url,'_blank','noopener')}return}
   if(a=='cfg'){cfgOpen=!cfgOpen;draw();return}
   if(a=='help'){slideN=0;drawIntro();return}
   if(a=='intronext'){if(slideN<SLIDES.length-1)slideN++;drawIntro();return}
@@ -513,4 +513,5 @@ loadWeather();setInterval(loadWeather,60000);
   setTimeout(function(){clearInterval(t);$('splash').classList.add('hide');setTimeout(function(){$('splash').style.display='none'},600);
     if(ls('intro')!='4'&&!(N.watching&&N.alarmOn)){slideN=0;drawIntro()}},2600)})();
 </script></body></html>
+
 

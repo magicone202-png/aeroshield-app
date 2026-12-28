@@ -233,6 +233,9 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, ru.aeroshield.app.eco.EcoActivity.class)
                     .putExtra("showMap", true)));
         }
+        @JavascriptInterface public void openRealHouseMap(int index) {
+            if (index >= 0 && index < 3) runOnUiThread(() -> startActivity(new Intent(MainActivity.this, ru.aeroshield.app.eco.EcoActivity.class).putExtra("realHouseIndex", index)));
+        }
         @JavascriptInterface public String state() { return Hub.toJson(); }
 
         @JavascriptInterface public void reloadUi() { web.post(MainActivity.this::loadUi); }

@@ -146,7 +146,7 @@ function dispatcher() {
   return heading(title,'Пульт диспетчера · Шатура · демо-данные')+
     '<div class="dispatch-nav" aria-label="Разделы диспетчера">'+panelTabs.map(([id,label])=>
       '<button data-action="dispatch-'+id+'" '+(state.dispatchTab===id?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</div>'+
-    (state.dispatchTab==='map'?'<div class="dispatch-layout"><div class="map district"><small>Схема района</small>'+
+    (state.dispatchTab==='map'?realMapCard()+'<div class="dispatch-layout"><div class="map district"><small>Схема района</small>'+
       apartments.map(({house,x,y})=>'<button type="button" class="pin" data-action="house-'+house+'" style="left:'+x+'%;top:'+y+'%" aria-label="Дом '+house+'" aria-pressed="'+(a.house===house)+'">'+house+'</button>').join('')+'</div>'+apartmentDetail(a)+'</div>'
       :state.dispatchTab==='sensors'?'<div class="dispatch-layout">'+card('<table><thead><tr><th scope="col">Квартира</th><th scope="col">Связь</th>'+
         columns.map((key,i)=>'<th scope="col">'+key+'<br><small>'+units[i]+'</small></th>').join('')+'</tr></thead><tbody>'+
@@ -161,11 +161,15 @@ function dispatcher() {
         card('<h2>Журнал событий</h2>'+(demoHistory.length?'<ul class="list">'+demoHistory.slice().reverse().map(e=>'<li>'+fmtTime(new Date(e.at))+' · '+e.event+'</li>').join('')+'</ul>':'<p class="muted">Событий пока нет.</p>')))+
     action('home','Вернуться к экрану жителя','wide role');
 }
+function realMapCard() {
+  const addresses=['ул. Войкова, 10','ул. Войкова, 13/4','ул. Войкова, 20/5'];
+  return card('<h2>Яндекс Карты · реальные дома</h2><p class="muted">Публичные адреса, без привязки к датчикам и квартирам. Требуется интернет.</p>'+addresses.map((a,i)=>action('real-map-'+i,a,'wide')).join(''));
+}
 function mapPage() {
   const house = state.house;
   const dust = {2:'10,2',3:'14,8',4:'12,4'};
   const pins = [[2,25,40],[3,72,48],[4,50,73]];
-  return heading('Карта домов','Шатура · условная схема района')+(operatorMap?action('controls','← Пульт диспетчера'):action('safety','← Моя безопасность'))+
+  return heading('Карта домов','Шатура · условная схема района')+(operatorMap?action('controls','← Пульт диспетчера'):action('safety','← Моя безопасность'))+realMapCard()+
     '<div class="map"><svg viewBox="0 0 360 245" preserveAspectRatio="none" aria-hidden="true"><rect width="360" height="245" fill="#dfead7"/><path d="M0 170Q65 150 85 245H0Z" fill="#9ac8cb"/><path d="M0 62Q160 135 360 38M110 245 215 0M120 210 360 130" stroke="#f8f6e8" stroke-width="12" fill="none"/><g fill="#b9c9ae"><rect x="61" y="46" width="70" height="25" rx="4"/><rect x="247" y="72" width="74" height="30" rx="4"/><rect x="155" y="134" width="70" height="28" rx="4"/></g><g fill="#aac39c"><circle cx="65" cy="145" r="15"/><circle cx="140" cy="30" r="18"/><circle cx="280" cy="177" r="24"/><circle cx="320" cy="209" r="14"/></g></svg><small>Схема района</small>'+
     pins.map(([id,x,y])=>'<button type="button" class="pin" data-action="house-'+id+'" style="left:'+x+'%;top:'+y+'%" aria-label="Дом '+id+'" aria-pressed="'+(id===house)+'">'+id+'</button>').join('')+'</div>'+
     card('<h2>Дом '+house+'</h2><p>PM2.5 · '+dust[house]+' мкг/м³</p><p class="muted">Демо-показание</p>')+
@@ -195,6 +199,14 @@ document.addEventListener('click', event => {
   if (!button) return;
   const id = button.dataset.action;
   if (Object.prototype.hasOwnProperty.call(pages,id)) { go(id); return; }
+  if (id.startsWith('real-map-')) {
+    const index=Number(id.slice(9)), addresses=['ул. Войкова, 10','ул. Войкова, 13/4','ул. Войкова, 20/5'];
+    if (addresses[index]) {
+      if (controller && typeof controller.openRealHouseMap === 'function') controller.openRealHouseMap(index);
+      else window.open('https://yandex.ru/maps/?text='+encodeURIComponent('Московская область, Шатура, '+addresses[index]),'_blank','noopener');
+    }
+    return;
+  }
   if (id.startsWith('scene-')) {
     state.scene = id.slice(6);
     state.scenarioOpen = true;
