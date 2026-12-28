@@ -12,7 +12,14 @@ vm.runInContext(js,ctx);window.onload();
 const ev=s=>vm.runInContext(s,ctx);
 assert(html.includes('Лестница Наук'));
 assert(!html.includes('Наука, творчество, духовность'));
-for(const photo of ['project-photos/forum-governor.webp','project-photos/forum-team.webp']){ assert(html.includes(photo)); assert(fs.existsSync(path.join(root,photo))); }
+const forumPhotos=[...html.matchAll(/<img src="data:image\/webp;base64,([A-Za-z0-9+/=]+)"/g)];
+assert.equal(forumPhotos.length,2,'both forum photos must be embedded');
+for(const [i,photo] of ['project-photos/forum-governor.webp','project-photos/forum-team.webp'].entries()){
+  const bytes=Buffer.from(forumPhotos[i][1],'base64');
+  assert.equal(bytes.toString('ascii',0,4),'RIFF');
+  assert.equal(bytes.toString('ascii',8,12),'WEBP');
+  assert.deepEqual(bytes,fs.readFileSync(path.join(root,photo)),'embedded photo must match original');
+}
 assert(html.includes('setTimeout(hideDemoNotice, 30000)'));
 assert.equal(ev('Object.keys(stationsData).length'),24);
 assert.equal(ev('Object.values(stationsData).filter(s=>s.photo).length'),21);
